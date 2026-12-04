@@ -108,7 +108,7 @@ footer a{color:var(--gold2)}
 <body>
 <header class="top gut"><div class="in">
  <div class="bar"><a class="brand" href="/">VIDESI<small>BAR &amp; GRILL · KITCHENER</small></a>
- <div style="display:flex;gap:8px"><a class="btn" href="tel:+17093417937">Call</a><a class="btn solid opencart" href="#cart">Cart <span class="cc"></span></a></div></div>
+ <div style="display:flex;gap:8px"><a class="btn" href="tel:+15488898190">Call</a><a class="btn solid opencart" href="#cart">Cart <span class="cc"></span></a></div></div>
  <nav class="chips" aria-label="Menu categories"><a href="#popular">★ Popular</a><a href="#tea-chai">Tea / Chai</a><a href="#drinks">Drinks</a><a href="#snacks">Snacks</a><a href="#papad">Papad</a><a href="#salads">Salads</a><a href="#veg-appetizers">Veg Appetizers</a><a href="#non-veg-appetizers">Non-Veg Appetizers</a><a href="#veg-soups">Veg Soups</a><a href="#desi-chinese-noodles">Desi Chinese Noodles</a><a href="#desi-chinese-rice">Desi Chinese Rice</a><a href="#videsi-sizzler-special">Videsi Sizzler Special</a><a href="#videsi-veg-special">Videsi Veg Special</a><a href="#videsi-kaju-special">Videsi Kaju Special</a><a href="#videsi-cheese-special">Videsi Cheese Special</a><a href="#videsi-paneer-special">Videsi Paneer Special</a><a href="#videsi-roti-naan">Videsi Roti / Naan</a><a href="#videsi-rice-ka-khazana">Videsi Rice Ka Khazana</a><a href="#raita">Raita</a><a href="#videsi-dal-special">Videsi Dal Special</a><a href="#chicken-specials">Chicken Specials</a><a href="#lamb-specials">Lamb Specials</a><a href="#non-veg-biryani">Non-Veg Biryani</a><a href="#videsi-desserts">Videsi Desserts</a><a href="#zero-proof">Zero Proof</a><a href="#soda-soft-drinks">Soda &amp; Soft Drinks</a></nav>
 </div></header>
 
@@ -126,7 +126,7 @@ footer a{color:var(--gold2)}
 </div></main>
 
 <footer class="gut"><div class="in">
- Videsi Bar &amp; Grill · 146 King St W, Kitchener, ON N2G 1A6 · <a href="tel:+17093417937">709-341-7937</a> · Open daily 12 PM – 12 AM<br>
+ Videsi Bar &amp; Grill · 146 King St W, Kitchener, ON N2G 1A6 · <a href="tel:+15488898190">548-889-8190</a> · Open daily 12 PM – 12 AM<br>
  Pay at pickup — cash or card — or <a href="https://www.clover.com/online-ordering/videsi-bar-and-grill-kitchener" target="_blank" rel="noopener">pay online now on Clover</a>. Prices in CAD before tax. Some photos are illustrative (Pexels).<br>
  <a href="/">Home</a> · <a href="/catering.html">Catering</a> · <a href="/party-room.html">Private Events</a>
 </div></footer>
@@ -180,13 +180,13 @@ footer a{color:var(--gold2)}
   <pre id="cmsg"></pre>
   <a class="btn solid go" id="cresend" href="#">📱 Send order by text</a>
   <button class="btn go" type="button" id="ccopy">Copy order</button>
-  <a class="btn go" href="tel:+17093417937">📞 Call us</a>
+  <a class="btn go" href="tel:+15488898190">📞 Call us</a>
   <button class="btn go" type="button" id="cnew">Start a new order</button>
  </section>
 </div></div>
 <script>
 (function(){
- var ORDER_SMS='+17093417937', PAY_API='https://videsi-pay.videsibargrill.workers.dev', TAX=0.13, KEY='videsiCart';
+ var ORDER_SMS='+15488898190', PAY_API='https://videsi-pay.videsibargrill.workers.dev', TAX=0.13, KEY='videsiCart';
  var cart={}; try{cart=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
  var TABLE=(new URLSearchParams(location.search).get('table')||'').toUpperCase().replace(/[^A-Z0-9 ]/g,'').trim().slice(0,8);
  var tip=document.getElementById('tip'),t,$=function(i){return document.getElementById(i)},tipPct=12,step=1,last='';
@@ -294,7 +294,7 @@ footer a{color:var(--gold2)}
   last='NEW PICKUP ORDER #'+id+'\n'+lines.join('\n')+'\nSubtotal: '+money(s)+'\nHST: '+money(s*TAX)+'\nTip: '+money(tp)+'\nTOTAL: '+money(s*(1+TAX)+tp)+'\nPayment: '+method+' at pickup\nName: '+d.name+'\nPhone: '+d.phone+(d.email?'\nEmail: '+d.email:'')+'\nPickup: '+d.pickup+(d.notes?'\nNotes: '+d.notes:'');
   $('cmsg').textContent=last;$('cresend').href=smsLink(last);$('cresend').hidden=false;$('donettl').textContent='Almost done!';
   var mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-  function fallback(){$('cresend').hidden=false;$('donettl').textContent='Almost done!';$('cdone').textContent=mobile?'Your text app opens with order #'+id+' filled in — tap Send to place it. Not sent? Tap “Send order by text”.':'On a computer? Text this order to 709-341-7937 from your phone, or call us.';go(5);if(mobile)location.href=smsLink(last)}
+  function fallback(){$('cresend').hidden=false;$('donettl').textContent='Almost done!';$('cdone').textContent=mobile?'Your text app opens with order #'+id+' filled in — tap Send to place it. Not sent? Tap “Send order by text”.':'On a computer? Text this order to 548-889-8190 from your phone, or call us.';go(5);if(mobile)location.href=smsLink(last)}
   if(!PAY_API){fallback();return}
   $('cresend').hidden=true;$('donettl').textContent='Sending your order…';$('cdone').textContent='';go(5);
   var items=Object.keys(cart).map(function(k){return {name:k,q:cart[k].q}});
