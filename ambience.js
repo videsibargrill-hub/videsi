@@ -6,19 +6,18 @@
   var qs = new URLSearchParams(location.search);
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  var css = 'html[data-sky="day"]{--bg:#f8f2e4;--bg2:#f1e8d4;--card:#fffaf0;--ink:#1f2a22;--muted:#5b6558;--gold:#a8812f;--gold2:#8a6a22;--line:rgba(168,129,47,.32);color-scheme:light}\nhtml[data-sky="day"] nav{background:rgba(250,245,233,.92)}\nhtml[data-sky="day"] .cater{background:linear-gradient(rgba(250,245,233,.88),rgba(250,245,233,.92)),var(--bg2)}\nhtml[data-sky="day"] .vc figcaption{background:linear-gradient(transparent,rgba(250,245,233,.88))}\nhtml[data-sky="day"] .stage{background:#efe5cf}\nhtml[data-sky="day"] .stage .pg{background:#efe5cf}\nhtml[data-sky="day"] .jt{background:#f8f2e4}\nhtml[data-sky="day"] .jbox{background:rgba(250,245,233,.94)}\nhtml[data-sky="day"] .rv-c{background:rgba(250,245,233,.6)}\nhtml[data-sky="day"] .rv-form textarea,html[data-sky="day"] .rv-form input{background:rgba(250,245,233,.7)}\nhtml[data-sky="day"] .vsnd{background:rgba(250,245,233,.75)}\nhtml[data-sky="day"] .roomvid .snd{background:rgba(250,245,233,.78)}' + `
+  var css = 'html[data-sky="day"]{--bg:#0e271a;--bg2:#123020;--card:#15362a}\n' + `
 html,body,nav,section,.card{transition:background-color .9s ease,color .9s ease,border-color .9s ease}
-html[data-sky="day"] .hero{background:radial-gradient(ellipse 70% 60% at 78% 30%,rgba(255,214,140,.35),transparent 70%),var(--bg)}
+html[data-sky="day"] .hero{background:radial-gradient(ellipse 70% 60% at 78% 30%,rgba(255,214,140,.20),transparent 70%),var(--bg)}
 html[data-sky="day"] img{filter:none}
 #vsky{position:fixed;inset:0;pointer-events:none;z-index:15}
 #vglow{position:fixed;inset:0;pointer-events:none;z-index:14;opacity:0;transition:opacity 1.2s}
-html[data-wx="sun"][data-sky="day"] #vglow{opacity:1;background:radial-gradient(circle at 88% -6%,rgba(255,220,150,.55),rgba(255,220,150,.12) 28%,transparent 55%)}
-html[data-sky="day"][data-season="winter"] #vglow{opacity:1;background:radial-gradient(ellipse 90% 50% at 50% -10%,rgba(205,225,240,.45),transparent 65%)}
-html[data-sky="day"][data-season="summer"] #vglow{opacity:1;background:radial-gradient(circle at 85% -8%,rgba(255,205,120,.5),rgba(255,205,120,.1) 32%,transparent 60%)}
-html[data-sky="day"][data-season="spring"] #vglow{opacity:1;background:radial-gradient(ellipse 80% 50% at 20% -10%,rgba(230,240,200,.4),transparent 65%)}
-html[data-sky="day"][data-season="fall"] #vglow{opacity:1;background:radial-gradient(ellipse 80% 50% at 80% -10%,rgba(240,180,110,.38),transparent 65%)}
-html[data-sky="day"][data-season="winter"]{--bg:#f6f3ec;--bg2:#eceae2}
-html[data-sky="day"][data-season="summer"]{--bg:#faf1dc;--bg2:#f3e6c8}
+html[data-wx="sun"][data-sky="day"] #vglow{opacity:1;background:radial-gradient(circle at 88% -6%,rgba(255,215,140,.30),rgba(255,215,140,.07) 30%,transparent 58%)}
+html[data-sky="day"][data-season="winter"] #vglow{opacity:1;background:radial-gradient(ellipse 90% 50% at 50% -10%,rgba(200,225,245,.16),transparent 65%)}
+html[data-sky="day"][data-season="summer"] #vglow{opacity:1;background:radial-gradient(circle at 85% -8%,rgba(255,205,120,.28),rgba(255,205,120,.06) 32%,transparent 60%)}
+html[data-sky="day"][data-season="spring"] #vglow{opacity:1;background:radial-gradient(ellipse 80% 50% at 20% -10%,rgba(220,240,190,.14),transparent 65%)}
+html[data-sky="day"][data-season="fall"] #vglow{opacity:1;background:radial-gradient(ellipse 80% 50% at 80% -10%,rgba(240,170,100,.18),transparent 65%)}
+html[data-wx="sun"][data-sky="day"] #vglow{background:radial-gradient(circle at 88% -6%,rgba(255,215,140,.30),rgba(255,215,140,.07) 30%,transparent 58%)}
 html[data-sky="night"] #vglow{opacity:1;background:radial-gradient(ellipse 60% 40% at 50% 110%,rgba(207,169,85,.10),transparent 70%)}
 #vwx{position:fixed;left:50%;bottom:18px;transform:translate(-50%,20px);opacity:0;z-index:40;display:flex;align-items:center;gap:10px;max-width:min(92vw,560px);
   padding:10px 14px 10px 16px;border:1px solid var(--line);border-radius:40px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);
@@ -39,7 +38,7 @@ html[data-sky="night"] #vglow{opacity:1;background:radial-gradient(ellipse 60% 4
   // ---------- state ----------
   var state = { sky: null, wx: 'clear', temp: null };
   function guessSky() { var h = new Date().getHours(); return (h >= 7 && h < 17) ? 'day' : 'night'; }
-  function setSky(s) { state.sky = s; root.setAttribute('data-sky', s); var m = document.querySelector('meta[name=theme-color]'); if (m) m.content = s === 'day' ? '#f8f2e4' : '#0b1f15'; if (cv) startFx(); }
+  function setSky(s) { state.sky = s; root.setAttribute('data-sky', s); var m = document.querySelector('meta[name=theme-color]'); if (m) m.content = s === 'day' ? '#0e271a' : '#0b1f15'; if (cv) startFx(); }
   function setWx(w) { state.wx = w; root.setAttribute('data-wx', w); startFx(); banner(); }
   var mo = new Date().getMonth();
   var season = qs.get('season') || (mo === 11 || mo < 2 ? 'winter' : mo < 5 ? 'spring' : mo < 8 ? 'summer' : 'fall');
@@ -108,13 +107,13 @@ html[data-sky="night"] #vglow{opacity:1;background:radial-gradient(ellipse 60% 4
     }
     var day = state.sky === 'day', w = state.wx;
     if (w === 'snow') {
-      ctx.fillStyle = day ? 'rgba(150,160,170,.55)' : 'rgba(255,255,255,.75)';
+      ctx.fillStyle = 'rgba(255,255,255,' + (day ? '.8' : '.7') + ')';
       parts.forEach(function (p) {
         if (!reduce) { p.y += p.s; p.x += Math.sin(t * .8 + p.d) * .35; if (p.y > H + 5) { p.y = -5; p.x = Math.random() * W; } }
         ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.28); ctx.fill();
       });
     } else if (w === 'rain') {
-      ctx.strokeStyle = day ? 'rgba(90,110,130,.28)' : 'rgba(200,215,230,.28)'; ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(205,220,235,' + (day ? '.32' : '.26') + ')'; ctx.lineWidth = 1;
       parts.forEach(function (p) {
         if (!reduce) { p.y += p.s; p.x -= p.s * .12; if (p.y > H) { p.y = -p.l; p.x = Math.random() * (W + 60); } }
         ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.l * .12, p.y + p.l); ctx.stroke();
