@@ -18,6 +18,7 @@ html[data-sky="day"][data-season="summer"] #vglow{opacity:1;background:radial-gr
 html[data-sky="day"][data-season="spring"] #vglow{opacity:1;background:radial-gradient(ellipse 80% 50% at 20% -10%,rgba(220,240,190,.14),transparent 65%)}
 html[data-sky="day"][data-season="fall"] #vglow{opacity:1;background:radial-gradient(ellipse 80% 50% at 80% -10%,rgba(240,170,100,.18),transparent 65%)}
 html[data-wx="sun"][data-sky="day"] #vglow{background:radial-gradient(circle at 88% -6%,rgba(255,215,140,.30),rgba(255,215,140,.07) 30%,transparent 58%)}
+html[data-festive] #vclock{border-color:rgba(207,169,85,.5)}
 html[data-sky="night"] #vglow{opacity:1;background:radial-gradient(ellipse 60% 40% at 50% 110%,rgba(207,169,85,.10),transparent 70%)}
 #vwx{position:fixed;left:50%;bottom:18px;transform:translate(-50%,20px);opacity:0;z-index:40;display:flex;align-items:center;gap:10px;max-width:min(92vw,560px);
   padding:10px 14px 10px 16px;border:1px solid var(--line);border-radius:40px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);
@@ -27,11 +28,21 @@ html[data-sky="night"] #vglow{opacity:1;background:radial-gradient(ellipse 60% 4
 #vwx a{color:var(--gold2);text-decoration:none;border-bottom:1px solid var(--line);white-space:nowrap}
 #vwx button{background:none;border:0;color:var(--muted);font-size:18px;line-height:1;cursor:pointer;padding:4px 6px;min-width:32px;min-height:32px}
 #vwx svg{flex:none;width:20px;height:20px;stroke:var(--gold2);fill:none;stroke-width:1.6;stroke-linecap:round}
-#vprev{position:fixed;top:76px;right:12px;z-index:60;background:#111;color:#fff;border-radius:12px;padding:10px;font:12px system-ui;display:grid;gap:6px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+#vprev{position:fixed;top:130px;right:12px;z-index:60;background:#111;color:#fff;border-radius:12px;padding:10px;font:12px system-ui;display:grid;gap:6px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 #vprev b{font-weight:600} #vprev div{display:flex;gap:4px;flex-wrap:wrap}
 #vprev button{border:1px solid #555;background:#222;color:#fff;border-radius:8px;padding:6px 9px;cursor:pointer;font:12px system-ui}
 #vprev button.on{background:#cfa955;color:#111;border-color:#cfa955}
 @media (max-width:600px){#vwx{bottom:12px;font-size:12.5px}}
+#vclock{position:fixed;right:14px;top:76px;z-index:19;display:flex;align-items:center;gap:9px;padding:7px 14px;border:1px solid var(--line);border-radius:30px;
+  background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(8px);color:var(--ink);font:400 12.5px/1 var(--body);letter-spacing:.06em;
+  box-shadow:0 6px 18px rgba(0,0,0,.25);opacity:0;transition:opacity .8s,top .25s;pointer-events:none}
+#vclock.on{opacity:1}
+#vclock .t{font-family:var(--display);font-size:17px;color:var(--gold2);letter-spacing:.04em;font-variant-numeric:tabular-nums}
+#vclock .s{color:var(--muted);text-transform:uppercase;font-size:10.5px;letter-spacing:.18em}
+#vclock .w{display:flex;align-items:center;gap:5px;color:var(--ink)}
+#vclock svg{width:15px;height:15px;stroke:var(--gold2);fill:none;stroke-width:1.6;stroke-linecap:round}
+#vclock i{width:1px;height:14px;background:var(--line)}
+@media (max-width:600px){#vclock{right:10px;padding:6px 11px;gap:7px}#vclock .s{display:none}#vclock .t{font-size:15px}}
 `;
   var st = document.createElement('style'); st.id = 'videsi-ambience'; st.textContent = css; document.head.appendChild(st);
 
@@ -43,6 +54,8 @@ html[data-sky="night"] #vglow{opacity:1;background:radial-gradient(ellipse 60% 4
   var mo = new Date().getMonth();
   var season = qs.get('season') || (mo === 11 || mo < 2 ? 'winter' : mo < 5 ? 'spring' : mo < 8 ? 'summer' : 'fall');
   root.setAttribute('data-season', season);
+  var dnow = new Date(), festive = qs.get('festive') ? qs.get('festive') === '1' : ((dnow.getMonth() === 11) || (dnow.getMonth() === 0 && dnow.getDate() <= 6));
+  if (festive) root.setAttribute('data-festive', 'christmas');
   setSky(qs.get('sky') || guessSky());
   root.setAttribute('data-wx', 'clear');
 
@@ -84,8 +97,9 @@ html[data-sky="night"] #vglow{opacity:1;background:radial-gradient(ellipse 60% 4
     var w = state.wx, n = W < 700 ? 0.6 : 1;
     if (w === 'snow') for (var i = 0; i < 70 * n; i++) parts.push({ x: Math.random() * W, y: Math.random() * H, r: 1 + Math.random() * 2.6, s: .3 + Math.random() * .8, d: Math.random() * 6.28 });
     else if (w === 'rain') for (var j = 0; j < 80 * n; j++) parts.push({ x: Math.random() * W, y: Math.random() * H, l: 10 + Math.random() * 14, s: 7 + Math.random() * 6 });
-    else if (w === 'stars') for (var k = 0; k < 45 * n; k++) parts.push({ x: Math.random() * W, y: Math.random() * H * .7, r: .4 + Math.random() * 1.1, p: Math.random() * 6.28 });
-    if (state.sky === 'night') { lights = []; var gn = Math.round(W / 34); for (var q = 0; q <= gn; q++) { var x = q / gn * W; lights.push({ x: x, y: 128 + 18 * Math.sin(q / gn * Math.PI * 3) ** 2, p: Math.random() * 6.28, c: q % 3 }); } }
+    if (festive && w !== 'snow' && w !== 'rain') for (var f = 0; f < 22 * n; f++) parts.push({ x: Math.random() * W, y: Math.random() * H, r: .8 + Math.random() * 1.8, s: .25 + Math.random() * .5, d: Math.random() * 6.28, fx: 1 });
+    if (w === 'stars') for (var k = 0; k < 45 * n; k++) parts.push({ x: Math.random() * W, y: Math.random() * H * .7, r: .4 + Math.random() * 1.1, p: Math.random() * 6.28 });
+    if (state.sky === 'night') { lights = []; var nv = document.querySelector('nav'), nb = nv ? nv.getBoundingClientRect().bottom + scrollY : 100, gn = Math.round(W / 34); for (var q = 0; q <= gn; q++) { var x = q / gn * W; lights.push({ x: x, y: nb + 2 + 12 * Math.sin(q / gn * Math.PI * 3) ** 2, p: Math.random() * 6.28, c: q % 3 }); } }
     else lights = [];
     if (!parts.length && !lights.length) return;
     if (reduce) { draw(0); return; }
@@ -95,7 +109,7 @@ html[data-sky="night"] #vglow{opacity:1;background:radial-gradient(ellipse 60% 4
   function draw(t) {
     ctx.clearRect(0, 0, W, H);
     if (lights.length && scrollY < 500) {
-      var fade = 1 - scrollY / 500, cols = ['255,214,140', '255,190,110', '255,232,180'];
+      var fade = 1 - scrollY / 500, cols = festive ? ['255,214,140', '230,70,70', '120,210,140'] : ['255,214,140', '255,190,110', '255,232,180'];
       ctx.strokeStyle = 'rgba(207,169,85,' + (.25 * fade).toFixed(2) + ')'; ctx.lineWidth = 1; ctx.beginPath();
       lights.forEach(function (l, i) { i ? ctx.lineTo(l.x, l.y) : ctx.moveTo(l.x, l.y); }); ctx.stroke();
       lights.forEach(function (l) {
@@ -143,11 +157,35 @@ html[data-sky="night"] #vglow{opacity:1;background:radial-gradient(ellipse 60% 4
     else if (w === 'sun') { ic = ICON.sun; msg = cold ? 'Bright and chilly. Fresh naan from the tandoor is waiting.' : 'Beautiful day in Kitchener. Come dine with us on King St.'; link = '<a href="/#reserve">Book a table</a>'; }
     else if (w === 'stars') { ic = ICON.moon; msg = 'Dinner tonight? Matka curries, live naan and good company.'; link = '<a href="/#reserve">Book a table</a>'; }
     else { msg = cold ? 'Cozy weather for Matka Curries and Dal.' : 'Matka Biryani weather, every weather.'; }
+    if (festive && w !== 'snow' && w !== 'rain') { msg = 'Merry Christmas from Videsi. Celebrate the holidays with us, or book your holiday party.'; link = '<a href="/party-room.html">Holiday parties</a>'; }
+    else if (festive) msg += ' Merry Christmas from Videsi.';
     var el = document.getElementById('vwx');
     if (!el) { el = document.createElement('div'); el.id = 'vwx'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
     el.innerHTML = ic + '<span><b>' + temp + '</b>' + msg + ' ' + link + '</span><button aria-label="Close">×</button>';
     el.querySelector('button').onclick = function () { el.classList.remove('on'); try { sessionStorage.setItem('vwxClosed', state.wx); } catch (e) {} };
+    var bar = 0; document.querySelectorAll('body *').forEach(function (n) {
+      if (n === el || n.id === 'vclock' || n.id === 'vsky' || n.id === 'vglow') return;
+      var cs = getComputedStyle(n); if (cs.position !== 'fixed' || cs.display === 'none' || cs.visibility === 'hidden') return;
+      var r = n.getBoundingClientRect(); if (r.height > 30 && r.height < 160 && r.bottom >= innerHeight - 2 && r.width > innerWidth * .5) bar = Math.max(bar, r.height);
+    });
+    el.style.bottom = (bar ? bar + 10 : 18) + 'px';
     setTimeout(function () { el.classList.add('on'); }, 1200);
+  }
+
+  // ---------- live clock + weather pill ----------
+  var clk;
+  function clock() {
+    if (!clk) { clk = document.createElement('div'); clk.id = 'vclock'; clk.setAttribute('aria-label', 'Time and weather in Kitchener'); document.body.appendChild(clk); place(); addEventListener('scroll', place, { passive: true }); addEventListener('resize', place); setTimeout(function () { clk.classList.add('on'); }, 600); }
+    var now = new Date().toLocaleTimeString('en-CA', { timeZone: 'America/Toronto', hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true }).replace(/\s?a\.m\./i, ' AM').replace(/\s?p\.m\./i, ' PM');
+    var w = state.wx, ic = w === 'snow' ? ICON.snow : w === 'rain' ? ICON.rain : w === 'sun' ? ICON.sun : w === 'stars' ? ICON.moon : ICON.cloud;
+    var label = { snow: 'Snow', rain: 'Rain', sun: 'Sunny', stars: 'Clear', clouds: 'Cloudy', fog: 'Foggy', clear: 'Clear' }[w] || '';
+    clk.innerHTML = '<span class="s">Kitchener</span><span class="t">' + now + '</span>' +
+      (state.temp != null ? '<i></i><span class="w">' + ic + state.temp + '°C ' + label + '</span>' : '');
+  }
+  function place() {
+    if (!clk) return;
+    var n = document.querySelector('nav'), b = n ? n.getBoundingClientRect().bottom : 64;
+    clk.style.top = Math.max(8, b + (state.sky === 'night' && scrollY < 500 ? 34 : 10)) + 'px';
   }
 
   // ---------- preview buttons (only with ?preview=1) ----------
@@ -164,6 +202,6 @@ html[data-sky="night"] #vglow{opacity:1;background:radial-gradient(ellipse 60% 4
     document.body.appendChild(p); setTimeout(mark, 1500); setInterval(mark, 2000);
   }
 
-  function go() { load(); if (qs.get('preview')) preview(); setInterval(load, 15 * 60 * 1000); }
+  function go() { load(); clock(); setInterval(clock, 1000); if (qs.get('preview')) preview(); setInterval(load, 15 * 60 * 1000); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
 })();
