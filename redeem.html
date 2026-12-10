@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Staff · Check 10% Code | Videsi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --gold:#cfba7b; --gold2:#e8d9a4; --gold3:#a8924f; }
+  body { font-family:"Lato",system-ui,sans-serif; color:#f3ead2; min-height:100vh; padding:20px 14px;
+    background: linear-gradient(180deg,#16402a 0%,#0e3020 100%); display:flex; justify-content:center; align-items:flex-start; }
+  .card { width:100%; max-width:460px; background:#133a25; border:1px solid var(--gold); border-radius:20px; padding:24px 20px; box-shadow:0 20px 50px rgba(0,0,0,.4); }
+  h1 { font-family:"Cinzel",serif; color:var(--gold2); font-size:22px; letter-spacing:3px; text-align:center; }
+  .sub { text-align:center; font-size:13px; color:#b9b493; margin:4px 0 18px; }
+  label { display:block; font-size:12px; letter-spacing:1px; text-transform:uppercase; color:var(--gold); margin:0 0 6px 4px; }
+  input { width:100%; padding:14px; margin-bottom:12px; border-radius:12px; border:1px solid rgba(207,186,123,.4); background:rgba(8,35,22,.75); color:#f3ead2; font-size:18px; font-family:inherit; }
+  #code { font-family:"Cinzel",serif; font-size:26px; letter-spacing:3px; text-transform:uppercase; text-align:center; }
+  input:focus { outline:none; border-color:var(--gold); }
+  .btn { display:block; width:100%; padding:15px; border:none; border-radius:40px; margin-bottom:10px; cursor:pointer;
+    background:linear-gradient(180deg,var(--gold2),var(--gold) 50%,var(--gold3)); color:#10331f; font-family:"Cinzel",serif; font-weight:700; font-size:15px; letter-spacing:1px; }
+  .btn.ghost { background:transparent; color:var(--gold2); border:1px solid var(--gold); }
+  .btn.red { background:#7a2b25; color:#fff; }
+  .btn:disabled { opacity:.55; }
+  .hidden { display:none !important; }
+  .result { border-radius:14px; padding:16px; margin:6px 0 14px; font-size:15px; line-height:1.7; }
+  .ok { background:rgba(60,160,90,.18); border:1px solid #57b97a; }
+  .bad { background:rgba(200,70,60,.18); border:1px solid #d9675c; }
+  .big { font-family:"Cinzel",serif; font-size:20px; font-weight:700; margin-bottom:6px; }
+  .bill { display:flex; justify-content:space-between; align-items:center; width:100%; text-align:left; gap:10px; padding:16px; margin-bottom:10px; border-radius:14px; border:1px solid var(--gold); background:rgba(8,35,22,.75); color:#f3ead2; font-family:inherit; font-size:16px; cursor:pointer; }
+  .bill b { font-size:18px; } .bill small { display:block; color:#b9b493; font-size:12.5px; margin-top:3px; } .bill .amt { font-family:"Cinzel",serif; font-weight:700; color:var(--gold2); font-size:18px; white-space:nowrap; }
+  .done { text-align:center; padding:26px 10px; } .done .tick { font-size:64px; line-height:1; color:#57b97a; }
+  .row { display:flex; gap:10px; } .row > div { flex:1; }
+  .note { font-size:12.5px; color:#b9b493; line-height:1.6; margin-top:12px; }
+  .note b { color:var(--gold2); }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>VIDESI · STAFF</h1>
+  <div class="sub">Check &amp; use a customer’s 10% sign-up code</div>
+
+  <div id="pinbox">
+    <label for="pin">Staff PIN</label>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="••••">
+    <button class="btn" id="savepin">Continue</button>
+  </div>
+
+  <div id="main" class="hidden">
+    <label for="code">Customer code</label>
+    <input id="code" autocomplete="off" autocapitalize="characters" placeholder="VID-XXXXX">
+    <button class="btn" id="check">Check Code</button>
+    <div id="out" class="result hidden"></div>
+    <div id="usebox" class="hidden">
+      <label for="staff">Your name</label>
+      <input id="staff" placeholder="Staff name">
+      <div class="big" style="margin:4px 0 8px;font-size:16px;color:var(--gold2)">Tap the customer’s bill:</div>
+      <div id="bills"><div class="note">Loading bills from Clover…</div></div>
+      <button class="btn ghost" id="reload" style="font-size:13px;padding:10px">↻ Refresh bills</button>
+      <details style="margin:6px 0 14px;font-size:13px;color:#b9b493"><summary style="cursor:pointer">Bill not listed? Add 10% on the POS yourself</summary>
+        <p style="margin:8px 0">Add the <b>“Signup 10%”</b> discount on the Clover POS, then tap below so the code can’t be used again.</p>
+        <button class="btn red" id="use">✔ Mark code as USED</button>
+      </details>
+    </div>
+    <button class="btn ghost" id="export">⬇ Download customer list (Excel/CSV)</button>
+    <button class="btn ghost" id="logout" style="font-size:12px;padding:10px">Lock this device</button>
+    <div class="note">
+      <b>Easy as 1-2-3:</b> 1) Type the customer’s code → <b>Check Code</b>. 2) If it’s <b>VALID</b>, tap their bill. 3) Done — 10% is on the bill in Clover and the code can never be used again.
+    </div>
+  </div>
+</div>
+
+<script>
+  const CLUB_API = 'https://videsi-club.videsibargrill.workers.dev';
+  const $ = id => document.getElementById(id);
+  const store = { get(k){ try { return localStorage.getItem(k) || ''; } catch { return ''; } },
+                  set(k,v){ try { localStorage.setItem(k,v); } catch {} }, del(k){ try { localStorage.removeItem(k); } catch {} } };
+  let PIN = store.get('videsiStaffPin');
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const fmtPhone = p => String(p||'').replace(/^(\d{3})(\d{3})(\d{4})$/, '$1-$2-$3');
+  const day = s => s ? new Date(s).toLocaleDateString('en-CA',{month:'short',day:'numeric',year:'numeric'}) : '';
+
+  function showMain(on){ $('pinbox').classList.toggle('hidden', on); $('main').classList.toggle('hidden', !on); if (on) $('code').focus(); }
+  showMain(!!PIN);
+  $('staff').value = store.get('videsiStaffName');
+
+  async function call(path, body){
+    const r = await fetch(CLUB_API + path, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ pin: PIN, ...body }) });
+    if (r.status === 401) { const j = await r.json(); PIN=''; store.del('videsiStaffPin'); showMain(false); throw new Error(j.error); }
+    return r;
+  }
+  $('savepin').onclick = async () => {
+    PIN = $('pin').value.trim(); if (!PIN) return;
+    try { await call('/check', { code: 'VID-TEST0' }); store.set('videsiStaffPin', PIN); showMain(true); }
+    catch (e) { alert(e.message || 'Could not connect.'); }
+  };
+  $('pin').addEventListener('keydown', e => { if (e.key === 'Enter') $('savepin').click(); });
+  $('logout').onclick = () => { PIN=''; store.del('videsiStaffPin'); $('pin').value=''; showMain(false); };
+
+  function render(j){
+    const o = $('out'), r = j.rec || {};
+    o.classList.remove('hidden','ok','bad');
+    if (!j.found && !j.rec) { o.classList.add('bad'); o.innerHTML = '<div class="big">✖ NOT FOUND</div>' + esc(j.error || ''); $('usebox').classList.add('hidden'); return; }
+    const st = j.status;
+    o.classList.add(st === 'valid' ? 'ok' : 'bad');
+    o.innerHTML = `<div class="big">${st === 'valid' ? '✔ VALID — give 10%' : st === 'used' ? '✖ ALREADY USED' : '✖ EXPIRED'}</div>
+      <b>${esc(r.code)}</b><br>${esc(r.name)} · ${esc(fmtPhone(r.phone))}<br>${esc(r.email)}<br>
+      ${r.event ? esc(r.event) + (r.eventDate ? ' · ' + esc(r.eventDate) : '') + (r.guests ? ' · ' + esc(r.guests) + ' guests' : '') + '<br>' : ''}
+      Signed up ${esc(day(r.created))} · valid until ${esc(r.expires)}${r.cloverId ? ' · <span style="color:#8fdba8">in Clover ✓</span>' : ''}
+      ${r.usedAt ? `<br>Used ${esc(day(r.usedAt))}${r.usedBy ? ' by ' + esc(r.usedBy) : ''}${r.orderTotal ? ' · $' + esc(r.orderTotal) : ''}` : ''}`;
+    $('usebox').classList.toggle('hidden', st !== 'valid');
+    if (st === 'valid') loadBills();
+  }
+  const money = c => '$' + (Number(c || 0) / 100).toFixed(2);
+  const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago'; };
+  async function loadBills(){
+    const box = $('bills'); box.innerHTML = '<div class="note">Loading bills from Clover…</div>';
+    try {
+      const r = await call('/orders', {}); const j = await r.json();
+      if (!r.ok) { box.innerHTML = '<div class="note">' + esc(j.error || 'Could not load bills.') + ' Use the option below.</div>'; return; }
+      if (!j.orders.length) { box.innerHTML = '<div class="note">No open bills right now. Start the bill on the POS, then tap Refresh.</div>'; return; }
+      box.innerHTML = '';
+      j.orders.forEach(o => {
+        const b = document.createElement('button'); b.className = 'bill'; b.type = 'button';
+        b.innerHTML = `<span><b>${esc(o.title || o.note || 'Bill ' + o.id.slice(-4))}</b><small>${esc(o.server ? o.server + ' · ' : '')}${esc(ago(o.created))}</small></span><span class="amt">${money(o.total)}</span>`;
+        b.onclick = () => applyBill(o);
+        box.appendChild(b);
+      });
+    } catch (e) { box.innerHTML = '<div class="note">Could not connect. Use the option below.</div>'; }
+  }
+  $('reload').onclick = loadBills;
+  async function applyBill(o){
+    const code = $('code').value.trim().toUpperCase();
+    if (!confirm(`Give 10% off on "${o.title || 'this bill'}" (${money(o.total)}) with code ${code}?`)) return;
+    store.set('videsiStaffName', $('staff').value.trim());
+    try {
+      const r = await call('/apply', { code, orderId: o.id, staff: $('staff').value });
+      const j = await r.json();
+      if (!r.ok) { alert(j.error || 'Could not apply.'); if (j.rec) render({ ...j, found: true }); return; }
+      $('usebox').classList.add('hidden');
+      $('out').className = 'result ok';
+      $('out').innerHTML = `<div class="done"><div class="tick">✔</div><div class="big">10% APPLIED</div>${esc(j.rec.name)} · ${esc(o.title || 'bill')}<br>The discount is on the bill in Clover.<br>Code ${esc(j.rec.code)} is now used.</div>`;
+      $('code').value = '';
+    } catch (e) { alert(e.message || 'Could not connect.'); }
+  }
+  $('check').onclick = async () => {
+    const code = $('code').value.trim(); if (!code) return;
+    $('check').disabled = true;
+    try { const r = await call('/check', { code }); render(await r.json()); }
+    catch (e) { alert(e.message || 'Could not connect.'); }
+    $('check').disabled = false;
+  };
+  $('code').addEventListener('keydown', e => { if (e.key === 'Enter') $('check').click(); });
+  $('use').onclick = async () => {
+    if (!confirm('Mark ' + $('code').value.toUpperCase() + ' as used? It can never be used again.')) return;
+    store.set('videsiStaffName', $('staff').value.trim());
+    $('use').disabled = true;
+    try {
+      const r = await call('/redeem', { code: $('code').value, staff: $('staff').value, orderTotal: $('total').value });
+      const j = await r.json();
+      if (!r.ok) { render({ ...j, found: true }); alert(j.error); } else { render(j); alert('Done ✔ Code marked as used. Make sure “Signup 10%” is on the bill in Clover.'); }
+    } catch (e) { alert(e.message || 'Could not connect.'); }
+    $('use').disabled = false;
+  };
+  $('export').onclick = async () => {
+    try {
+      const r = await call('/export', {});
+      if (!r.ok) throw new Error('Could not download.');
+      const blob = await r.blob(), a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'videsi-customers-' + new Date().toISOString().slice(0,10) + '.csv';
+      document.body.appendChild(a); a.click(); a.remove();
+    } catch (e) { alert(e.message || 'Could not connect.'); }
+  };
+</script>
+</body>
+</html>
