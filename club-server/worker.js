@@ -1,0 +1,167 @@
+// Videsi Bar & Grill — "Videsi Family" sign-up + one-time 10% codes (Cloudflare Worker, free plan)
+//
+// What it does
+//   POST /signup   public: saves the customer, gives ONE unique code per phone number / email
+//   POST /check    staff (PIN): look up a code — shows who it belongs to and if it is still valid
+//   POST /redeem   staff (PIN): marks a code as used so it can never be used again
+//   POST /export   staff (PIN): downloads the whole customer list as a CSV (opens in Excel)
+//
+// Settings (Cloudflare → Worker → Settings):
+//   KV namespace binding  CLUB      (Workers & Pages → KV → create "videsi-club" → bind it as CLUB)
+//   STAFF_PIN   (Secret)  the PIN staff type on videsibarandgrill.com/redeem.html
+//   SITE                  https://videsibarandgrill.com
+//   OFFER_DAYS            60   (how many days a code stays valid)
+//
+// Never put the PIN in the website files.
+
+const ALPHA = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; // no 0/O/1/I/L — easy to read out at the counter
+
+export default {
+  async fetch(req, env) {
+    const site = env.SITE || 'https://videsibarandgrill.com';
+    const origin = req.headers.get('Origin') || '';
+    const allowed = origin === site || origin === site.replace('https://', 'https://www.') ||
+                    /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+    const cors = {
+      'Access-Control-Allow-Origin': allowed ? origin : site,
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type',
+      'Vary': 'Origin',
+    };
+    if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
+    const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
+    if (req.method !== 'POST') return json({ ok: true, service: 'videsi-club' });
+    if (!env.CLUB) return json({ error: 'Server not set up yet (CLUB storage missing).' }, 500);
+
+    const path = new URL(req.url).pathname.replace(/\/+$/, '');
+    let body = {};
+    try { body = await req.json(); } catch { return json({ error: 'Bad request' }, 400); }
+    const ip = req.headers.get('CF-Connecting-IP') || 'local';
+
+    try {
+      if (path === '/signup') return json(...(await signup(body, env, ip)));
+      if (['/check', '/redeem', '/export'].includes(path)) {
+        const gate = await checkPin(body.pin, env, ip);
+        if (gate) return json({ error: gate }, 401);
+        if (path === '/check') return json(...(await check(body, env)));
+        if (path === '/redeem') return json(...(await redeem(body, env)));
+        const csv = await exportCsv(env);
+        return new Response(csv, { headers: { ...cors, 'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': `attachment; filename="videsi-customers-${today()}.csv"` } });
+      }
+      return json({ error: 'Not found' }, 404);
+    } catch (e) {
+      return json({ error: 'Something went wrong. Please try again.' }, 500);
+    }
+  },
+};
+
+const today = () => new Date().toISOString().slice(0, 10);
+const clean = (s, n = 120) => String(s ?? '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, n);
+function normPhone(p) {
+  let d = String(p || '').replace(/\D/g, '');
+  if (d.length === 11 && d[0] === '1') d = d.slice(1);
+  return d.length === 10 ? d : '';
+}
+function newCode() {
+  const b = crypto.getRandomValues(new Uint8Array(5));
+  return 'VID-' + Array.from(b, x => ALPHA[x % ALPHA.length]).join('');
+}
+async function bump(env, key, ttl) { // simple per-IP counter
+  const n = (parseInt(await env.CLUB.get(key)) || 0) + 1;
+  await env.CLUB.put(key, String(n), { expirationTtl: ttl });
+  return n;
+}
+function status(rec) {
+  if (rec.usedAt) return 'used';
+  if (rec.expires && rec.expires < today()) return 'expired';
+  return 'valid';
+}
+
+async function signup(b, env, ip) {
+  if (b.website) return [{ ok: true, code: newCode() }]; // honeypot: bots fill the hidden field
+  const name = clean(b.name, 80), email = clean(b.email, 120).toLowerCase(), phone = normPhone(b.phone);
+  if (name.length < 2) return [{ error: 'Please enter your name.' }, 400];
+  if (!phone) return [{ error: 'Please enter a 10-digit phone number.' }, 400];
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return [{ error: 'Please enter a valid email.' }, 400];
+  if (b.consent !== true) return [{ error: 'Please tick the box to receive your code and offers.' }, 400];
+
+  // already signed up? give back the SAME code — one code per person
+  const existing = (await env.CLUB.get('phone:' + phone)) || (await env.CLUB.get('email:' + email));
+  if (existing) {
+    const rec = await env.CLUB.get('code:' + existing, 'json');
+    if (rec) return [{ ok: true, already: true, code: rec.code, expires: rec.expires, status: status(rec), name: rec.name }];
+  }
+  if ((await bump(env, 'rl:' + ip, 3600)) > 8) return [{ error: 'Too many sign-ups from this connection. Please try later.' }, 429];
+
+  let code;
+  for (let i = 0; i < 6; i++) { code = newCode(); if (!(await env.CLUB.get('code:' + code))) break; }
+  const days = parseInt(env.OFFER_DAYS) || 60;
+  const rec = {
+    code, name, phone, email,
+    event: clean(b.event, 40), eventDate: clean(b.eventDate, 20), guests: clean(b.guests, 10),
+    source: clean(b.source, 40) || 'website',
+    created: new Date().toISOString(),
+    expires: new Date(Date.now() + days * 864e5).toISOString().slice(0, 10),
+    consent: true, usedAt: '', usedBy: '', orderTotal: '',
+  };
+  await save(env, rec);
+  await env.CLUB.put('phone:' + phone, code);
+  await env.CLUB.put('email:' + email, code);
+  return [{ ok: true, code, expires: rec.expires, name }];
+}
+
+async function save(env, rec) {
+  // the record also rides along as metadata so the CSV export needs one list call per 1000 people
+  const meta = { ...rec }; delete meta.consent;
+  let m = JSON.stringify(meta);
+  if (m.length > 1000) { meta.email = meta.email.slice(0, 60); meta.name = meta.name.slice(0, 40); }
+  await env.CLUB.put('code:' + rec.code, JSON.stringify(rec), { metadata: meta });
+}
+
+async function checkPin(pin, env, ip) {
+  if (!env.STAFF_PIN) return 'Staff PIN not set on the server.';
+  const fails = parseInt(await env.CLUB.get('pinfail:' + ip)) || 0;
+  if (fails >= 10) return 'Too many wrong PINs. Try again in an hour.';
+  if (String(pin || '') !== String(env.STAFF_PIN)) { await bump(env, 'pinfail:' + ip, 3600); return 'Wrong PIN.'; }
+  return '';
+}
+function codeKey(c) {
+  let s = String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (s.startsWith('VID')) s = s.slice(3);
+  return 'VID-' + s;
+}
+async function check(b, env) {
+  const rec = await env.CLUB.get('code:' + codeKey(b.code), 'json');
+  if (!rec) return [{ found: false, error: 'Code not found. Check the letters with the customer.' }, 404];
+  return [{ found: true, status: status(rec), rec }];
+}
+async function redeem(b, env) {
+  const rec = await env.CLUB.get('code:' + codeKey(b.code), 'json');
+  if (!rec) return [{ error: 'Code not found.' }, 404];
+  const st = status(rec);
+  if (st !== 'valid') return [{ error: st === 'used' ? `Already used on ${rec.usedAt.slice(0, 10)}.` : `Expired on ${rec.expires}.`, status: st, rec }, 409];
+  rec.usedAt = new Date().toISOString();
+  rec.usedBy = clean(b.staff, 40);
+  rec.orderTotal = clean(b.orderTotal, 12);
+  await save(env, rec);
+  return [{ ok: true, status: 'used', rec }];
+}
+async function exportCsv(env) {
+  const cols = ['name', 'phone', 'email', 'code', 'event', 'eventDate', 'guests', 'source', 'created', 'expires', 'usedAt', 'usedBy', 'orderTotal'];
+  const rows = [cols.join(',')];
+  let cursor;
+  do {
+    const page = await env.CLUB.list({ prefix: 'code:', cursor });
+    for (const k of page.keys) {
+      const r = k.metadata || (await env.CLUB.get(k.name, 'json')) || {};
+      rows.push(cols.map(c => {
+        let v = String(r[c] ?? '');
+        if (/^[=+\-@]/.test(v)) v = "'" + v; // keep Excel from running formulas
+        return '"' + v.replace(/"/g, '""') + '"';
+      }).join(','));
+    }
+    cursor = page.list_complete ? null : page.cursor;
+  } while (cursor);
+  return '﻿' + rows.join('\r\n');
+}
