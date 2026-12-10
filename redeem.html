@@ -60,8 +60,8 @@
     <button class="btn ghost" id="export">⬇ Download customer list (Excel/CSV)</button>
     <button class="btn ghost" id="logout" style="font-size:12px;padding:10px">Lock this device</button>
     <div class="note">
-      <b>How to give the discount:</b> 1) Check the code here. 2) If it says <b>VALID</b>, ring up the order on Clover and add the
-      <b>“Signup 10%”</b> discount. 3) Tap <b>Mark as USED</b> so it can never be used again. Each code works only once.
+      <b>How to give the discount:</b> 1) Check the code here. 2) If it says <b>VALID</b>, ring up the bill (dine-in or catering) on Clover and add the
+      <b>“Signup 10%”</b> discount. 3) Tap <b>Mark as USED</b> so it can never be used again — the customer’s note in Clover changes to USED too. Each code works only once.
     </div>
   </div>
 </div>
@@ -102,7 +102,7 @@
     o.innerHTML = `<div class="big">${st === 'valid' ? '✔ VALID — give 10%' : st === 'used' ? '✖ ALREADY USED' : '✖ EXPIRED'}</div>
       <b>${esc(r.code)}</b><br>${esc(r.name)} · ${esc(fmtPhone(r.phone))}<br>${esc(r.email)}<br>
       ${r.event ? esc(r.event) + (r.eventDate ? ' · ' + esc(r.eventDate) : '') + (r.guests ? ' · ' + esc(r.guests) + ' guests' : '') + '<br>' : ''}
-      Signed up ${esc(day(r.created))} · valid until ${esc(r.expires)}
+      Signed up ${esc(day(r.created))} · valid until ${esc(r.expires)}${r.cloverId ? ' · <span style="color:#8fdba8">in Clover ✓</span>' : ''}
       ${r.usedAt ? `<br>Used ${esc(day(r.usedAt))}${r.usedBy ? ' by ' + esc(r.usedBy) : ''}${r.orderTotal ? ' · $' + esc(r.orderTotal) : ''}` : ''}`;
     $('usebox').classList.toggle('hidden', st !== 'valid');
   }

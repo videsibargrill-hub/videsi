@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Get 10% Off Your First Catering Order | Videsi Bar &amp; Grill, Kitchener</title>
-<meta name="description" content="Join the Videsi Family and get a one-time 10% off code for your first catering order. Weddings, birthdays, poojas and corporate events in Kitchener-Waterloo.">
+<title>Get 10% Off at Videsi Bar &amp; Grill, Kitchener | Dine-In or Catering</title>
+<meta name="description" content="Join the Videsi Family and get a one-time 10% off code for dine-in or your first catering order at Videsi Bar &amp; Grill, 146 King St W, Kitchener.">
 <link rel="canonical" href="https://videsibarandgrill.com/signup.html">
-<meta property="og:title" content="10% off your first Videsi catering order">
+<meta property="og:title" content="10% off at Videsi Bar &amp; Grill — dine-in or catering">
 <meta property="og:description" content="Sign up in 30 seconds and get your personal one-time code.">
 <meta property="og:image" content="https://videsibarandgrill.com/og-image.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -84,7 +84,7 @@
   <div id="step-form">
     <div class="kicker">JOIN THE VIDESI FAMILY</div>
     <div class="big gold-text">10% OFF</div>
-    <div class="lead">your first catering order</div>
+    <div class="lead">your next dine-in visit or first catering order</div>
 
     <form id="f" novalidate>
       <label for="name">Full name</label>
@@ -98,7 +98,7 @@
         <option value="">Choose one</option>
         <option>Wedding</option><option>Birthday</option><option>Pooja / Religious</option>
         <option>Corporate event</option><option>Baby shower</option><option>Family get-together</option>
-        <option>Party room booking</option><option>Not sure yet — just want offers</option>
+        <option>Party room booking</option><option>Dining in with family/friends</option><option>Not sure yet — just want offers</option>
       </select>
       <div class="row">
         <div><label for="eventDate">Event date <span class="opt">(opt.)</span></label><input id="eventDate" name="eventDate" type="date"></div>
@@ -110,7 +110,7 @@
       <div id="err" class="err hidden"></div>
       <button class="btn" id="go" type="submit">Get My 10% Code</button>
     </form>
-    <div class="fine">One code per customer. Valid on your first catering order (min. 25 guests, plans from $18.99/person) for 60 days. One-time use, can’t be combined with other offers. We never sell your details.</div>
+    <div class="fine">One code per customer, used once — on a dine-in visit or your first catering order (catering min. 25 guests). Valid 60 days. Can’t be combined with other offers. We never sell your details.</div>
   </div>
 
   <!-- Step 2: show the code -->
@@ -124,11 +124,11 @@
     <p id="already" class="hidden" style="font-size:14px;margin-bottom:6px">You’re already signed up — this is your code.</p>
     <ol class="steps">
       <li>Take a screenshot 📸 (we also emailed it to you).</li>
-      <li>Call or message us to plan your catering.</li>
-      <li>Tell us your code when you book — 10% comes off your order.</li>
+      <li><b>Dine-in:</b> show the code to your server before you pay.</li>
+      <li><b>Catering:</b> tell us the code when you book.</li>
     </ol>
-    <a class="btn" href="tel:7093417937">📞 Call to Book · 709-341-7937</a>
-    <a class="btn ghost" href="catering.html">See Catering Menu</a>
+    <a class="btn" href="/#reserve">Reserve a Table</a>
+    <a class="btn ghost" href="tel:7093417937">📞 Book Catering · 709-341-7937</a>
   </div>
 
   <div class="footer">
@@ -174,7 +174,7 @@
   function showCode(j, d) {
     $('code').textContent = j.code;
     const st = j.status && j.status !== 'valid' ? (j.status === 'used' ? ' · already used' : ' · expired') : '';
-    $('codemeta').textContent = '10% off your first catering order · valid until ' + fmtDate(j.expires) + st;
+    $('codemeta').textContent = '10% off dine-in or catering · valid until ' + fmtDate(j.expires) + st;
     $('hello').textContent = 'WELCOME, ' + String(j.name || d.name).split(' ')[0].toUpperCase();
     $('already').classList.toggle('hidden', !j.already);
     $('step-form').classList.add('hidden'); $('step-code').classList.remove('hidden');
@@ -183,8 +183,8 @@
   function emailCode(j, d) {
     // FormSubmit emails Videsi a "new sign-up" alert and sends the customer an auto-reply with their code
     const msg = `Hi ${d.name.split(' ')[0]},\n\nWelcome to the Videsi Family! Your one-time code is:\n\n${j.code}\n\n` +
-      `It gives you 10% off your first catering order and is valid until ${fmtDate(j.expires)}. Just tell us the code when you book.\n\n` +
-      `Call to book: 709-341-7937 · 519-221-7262 · 647-615-3444\nRestaurant: 548-889-8190\nvidesibarandgrill.com\n146 King St W, Kitchener\n\n` +
+      `It gives you 10% off one dine-in visit OR your first catering order, valid until ${fmtDate(j.expires)}. Show it to your server before you pay, or tell us the code when you book catering.\n\n` +
+      `Catering: Akash 709-341-7937 · 519-221-7262 · 647-615-3444\nRestaurant: 548-889-8190\nvidesibarandgrill.com\n146 King St W, Kitchener\n\n` +
       `Videsi Bar & Grill\n(Don't want offers anymore? Just reply "unsubscribe".)`;
     fetch('https://formsubmit.co/ajax/' + EMAIL, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ _subject: 'New Videsi Family sign-up: ' + d.name, _template: 'table', _captcha: 'false',

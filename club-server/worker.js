@@ -11,6 +11,11 @@
 //   STAFF_PIN   (Secret)  the PIN staff type on videsibarandgrill.com/redeem.html
 //   SITE                  https://videsibarandgrill.com
 //   OFFER_DAYS            60   (how many days a code stays valid)
+//   CLOVER_REST_TOKEN (Secret, optional)  Clover API token with Customers read + write.
+//                         With it, every sign-up is also saved in Clover → Customers with a note
+//                         "Videsi 10% code VID-XXXXX – NOT USED", and the note changes to USED when staff redeem it.
+//   MERCHANT_ID           GVS3J6RNJM581
+//   CLOVER_API            https://api.clover.com
 //
 // Never put the PIN in the website files.
 
@@ -105,6 +110,7 @@ async function signup(b, env, ip) {
     expires: new Date(Date.now() + days * 864e5).toISOString().slice(0, 10),
     consent: true, usedAt: '', usedBy: '', orderTotal: '',
   };
+  rec.cloverId = await cloverUpsert(env, rec);
   await save(env, rec);
   await env.CLUB.put('phone:' + phone, code);
   await env.CLUB.put('email:' + email, code);
@@ -144,11 +150,13 @@ async function redeem(b, env) {
   rec.usedAt = new Date().toISOString();
   rec.usedBy = clean(b.staff, 40);
   rec.orderTotal = clean(b.orderTotal, 12);
+  if (!rec.cloverId) rec.cloverId = await cloverUpsert(env, rec); // signed up before Clover was linked
+  else await cloverNote(env, rec.cloverId, noteFor(rec));
   await save(env, rec);
   return [{ ok: true, status: 'used', rec }];
 }
 async function exportCsv(env) {
-  const cols = ['name', 'phone', 'email', 'code', 'event', 'eventDate', 'guests', 'source', 'created', 'expires', 'usedAt', 'usedBy', 'orderTotal'];
+  const cols = ['name', 'phone', 'email', 'code', 'cloverId', 'event', 'eventDate', 'guests', 'source', 'created', 'expires', 'usedAt', 'usedBy', 'orderTotal'];
   const rows = [cols.join(',')];
   let cursor;
   do {
@@ -164,4 +172,49 @@ async function exportCsv(env) {
     cursor = page.list_complete ? null : page.cursor;
   } while (cursor);
   return '﻿' + rows.join('\r\n');
+}
+
+// ---------- Clover Customers (optional: only when CLOVER_REST_TOKEN is set) ----------
+function noteFor(rec) {
+  const d = s => new Date(s).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/Toronto' });
+  return rec.usedAt
+    ? `Videsi 10% code ${rec.code} – USED ${d(rec.usedAt)}${rec.usedBy ? ' by ' + rec.usedBy : ''}`
+    : `Videsi 10% code ${rec.code} – NOT USED (valid until ${rec.expires})`;
+}
+async function clover(env, path, method = 'GET', body) {
+  const base = (env.CLOVER_API || 'https://api.clover.com') + '/v3/merchants/' + (env.MERCHANT_ID || 'GVS3J6RNJM581');
+  const r = await fetch(base + path, { method, headers: { Authorization: 'Bearer ' + env.CLOVER_REST_TOKEN,
+    'Content-Type': 'application/json', Accept: 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) throw new Error('clover ' + r.status);
+  return r.status === 204 ? {} : r.json();
+}
+async function cloverNote(env, id, note) {
+  if (!env.CLOVER_REST_TOKEN || !id) return;
+  try {
+    // keep any note staff already wrote; replace only our own line
+    let old = '';
+    try { old = ((await clover(env, `/customers/${id}?expand=metadata`)).metadata || {}).note || ''; } catch {}
+    const kept = old.split('\n').filter(l => l && !l.startsWith('Videsi 10% code')).join('\n');
+    await clover(env, `/customers/${id}/metadata`, 'POST', { note: (note + (kept ? '\n' + kept : '')).slice(0, 2000) });
+  } catch {}
+}
+async function cloverUpsert(env, rec) {
+  if (!env.CLOVER_REST_TOKEN) return '';
+  try {
+    let id = '';
+    try {
+      const found = await clover(env, `/customers?filter=${encodeURIComponent('phoneNumber=' + rec.phone)}&limit=1`);
+      id = (found.elements && found.elements[0] && found.elements[0].id) || '';
+    } catch {}
+    if (!id) {
+      const parts = rec.name.split(/\s+/);
+      const c = await clover(env, '/customers', 'POST', {
+        firstName: parts[0].slice(0, 64), lastName: parts.slice(1).join(' ').slice(0, 64),
+        emailAddresses: [{ emailAddress: rec.email }], phoneNumbers: [{ phoneNumber: rec.phone }],
+      });
+      id = c.id || '';
+    }
+    await cloverNote(env, id, noteFor(rec));
+    return id;
+  } catch { return ''; }
 }

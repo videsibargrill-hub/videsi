@@ -12,6 +12,10 @@ Each phone number / email gets ONE code (like `VID-7K3QM`). Staff check the code
    - `STAFF_PIN` (type **Secret**) = a PIN only staff know
    - `SITE` = `https://videsibarandgrill.com`
    - `OFFER_DAYS` = `60`
+   - `MERCHANT_ID` = `GVS3J6RNJM581`
+   - `CLOVER_REST_TOKEN` (type **Secret**, optional) = Clover Dashboard → Account & Setup → API Tokens → new token with
+     **Customers: Read + Write**. With it, every sign-up is added to Clover → Customers with a note
+     `Videsi 10% code VID-XXXXX – NOT USED`, and redeeming changes the note to `USED <date>`.
 5. Clover Dashboard → **Inventory → Discounts → Add**: name `Signup 10%`, percentage 10%.
 
 ## Daily use
