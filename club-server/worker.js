@@ -13,6 +13,8 @@
 //   STAFF_PIN   (Secret)  the PIN staff type on videsibarandgrill.com/redeem.html
 //   SITE                  https://videsibarandgrill.com
 //   OFFER_DAYS            60   (how many days a code stays valid)
+//   CARD_CODES            the printed pamphlet codes, comma separated (VC-XXXXX,...). A guest who scans a card's QR
+//                         signs up with that card, and the card's code becomes their one-time 10% code.
 //   CLOVER_REST_TOKEN (Secret, optional)  Clover API token with Customers read + write and Orders read + write.
 //                         With it, every sign-up is also saved in Clover → Customers with a note
 //                         "Videsi 10% code VID-XXXXX – NOT USED", and the note changes to USED when staff redeem it.
@@ -104,7 +106,14 @@ async function signup(b, env, ip) {
   if ((await bump(env, 'rl:' + ip, 3600)) > 8) return [{ error: 'Too many sign-ups from this connection. Please try later.' }, 429];
 
   let code;
-  for (let i = 0; i < 6; i++) { code = newCode(); if (!(await env.CLUB.get('code:' + code))) break; }
+  if (b.card) {
+    const card = codeKey(b.card);
+    if (!isCard(env, card)) return [{ error: 'This card code is not valid. Please check the code on your card.' }, 400];
+    if (await env.CLUB.get('code:' + card)) return [{ error: 'This card has already been used to sign up. Ask our staff for a new card.' }, 409];
+    code = card;
+  } else {
+    for (let i = 0; i < 6; i++) { code = newCode(); if (!(await env.CLUB.get('code:' + code))) break; }
+  }
   const days = parseInt(env.OFFER_DAYS) || 60;
   const rec = {
     code, name, phone, email,
@@ -114,6 +123,7 @@ async function signup(b, env, ip) {
     expires: new Date(Date.now() + days * 864e5).toISOString().slice(0, 10),
     consent: true, usedAt: '', usedBy: '', orderTotal: '',
   };
+  if (b.card) rec.source = 'catering card';
   rec.cloverId = await cloverUpsert(env, rec);
   await save(env, rec);
   await env.CLUB.put('phone:' + phone, code);
@@ -138,11 +148,17 @@ async function checkPin(pin, env, ip) {
 }
 function codeKey(c) {
   let s = String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (s.startsWith('VC')) return 'VC-' + s.slice(2);
   if (s.startsWith('VID')) s = s.slice(3);
   return 'VID-' + s;
 }
+function isCard(env, code) {
+  return String(env.CARD_CODES || '').toUpperCase().split(/[\s,]+/).includes(code);
+}
 async function check(b, env) {
-  const rec = await env.CLUB.get('code:' + codeKey(b.code), 'json');
+  const key = codeKey(b.code);
+  const rec = await env.CLUB.get('code:' + key, 'json');
+  if (!rec && isCard(env, key)) return [{ found: false, card: true, error: 'This card is not signed up yet. Ask the guest to scan the QR on the card and sign up (30 seconds), then check again.' }, 404];
   if (!rec) return [{ found: false, error: 'Code not found. Check the letters with the customer.' }, 404];
   return [{ found: true, status: status(rec), rec }];
 }

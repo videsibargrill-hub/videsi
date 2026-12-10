@@ -143,7 +143,10 @@
   // Sign-ups are stored by the Videsi club server (club-server/worker.js). No secrets live in this page.
   const CLUB_API = 'https://videsi-club.videsibargrill.workers.dev';
   const EMAIL = 'videsibargrill@gmail.com'; // new sign-up alerts + customer's code email (FormSubmit.co)
-  const src = (new URLSearchParams(location.search).get('src') || 'website').slice(0, 40);
+  const qs = new URLSearchParams(location.search);
+  const src = (qs.get('src') || (qs.get('card') ? 'catering card' : 'website')).slice(0, 40);
+  const CARD = (qs.get('card') || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 12);
+  if (CARD) { const k = document.querySelector('.kicker'); if (k) k.insertAdjacentHTML('afterend', '<div style="display:inline-block;margin:10px 0 4px;padding:6px 14px;border:1px dashed #cfba7b;border-radius:20px;font-size:13px;color:#e8d9a4">Your card: <b>' + CARD + '</b></div>'); }
 
   const $ = id => document.getElementById(id);
   const showErr = m => { $('err').textContent = m; $('err').classList.remove('hidden'); };
@@ -152,7 +155,7 @@
     e.preventDefault();
     $('err').classList.add('hidden');
     const d = Object.fromEntries(new FormData(e.target).entries());
-    d.consent = $('consent').checked; d.source = src;
+    d.consent = $('consent').checked; d.source = src; if (CARD) d.card = CARD;
     if (!d.name || d.name.trim().length < 2) return showErr('Please enter your name.');
     if (d.phone.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '').length !== 10) return showErr('Please enter a 10-digit phone number.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email || '')) return showErr('Please enter a valid email.');
