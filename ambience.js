@@ -6,7 +6,7 @@
   var qs = new URLSearchParams(location.search);
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  var css = 'html[data-sky="day"]{--bg:#f8f2e4;--bg2:#f1e8d4;--card:#fffaf0;--ink:#1f2a22;--muted:#5b6558;--gold:#a8812f;--gold2:#8a6a22;--line:rgba(168,129,47,.32);color-scheme:light}\nhtml[data-sky="day"] nav{background:rgba(250,245,233,.92)}\nhtml[data-sky="day"] .cater{background:linear-gradient(rgba(250,245,233,.88),rgba(250,245,233,.92)),var(--bg2)}\nhtml[data-sky="day"] .vc figcaption{background:linear-gradient(transparent,rgba(250,245,233,.88))}\nhtml[data-sky="day"] .stage{background:#efe5cf}\nhtml[data-sky="day"] .stage .pg{background:#efe5cf}\nhtml[data-sky="day"] .jt{background:#f8f2e4}\nhtml[data-sky="day"] .jbox{background:rgba(250,245,233,.94)}\nhtml[data-sky="day"] .rv-c{background:rgba(250,245,233,.6)}\nhtml[data-sky="day"] .rv-form textarea,html[data-sky="day"] .rv-form input{background:rgba(250,245,233,.7)}\nhtml[data-sky="day"] .vsnd{background:rgba(250,245,233,.75)}' + `
+  var css = 'html[data-sky="day"]{--bg:#f8f2e4;--bg2:#f1e8d4;--card:#fffaf0;--ink:#1f2a22;--muted:#5b6558;--gold:#a8812f;--gold2:#8a6a22;--line:rgba(168,129,47,.32);color-scheme:light}\nhtml[data-sky="day"] nav{background:rgba(250,245,233,.92)}\nhtml[data-sky="day"] .cater{background:linear-gradient(rgba(250,245,233,.88),rgba(250,245,233,.92)),var(--bg2)}\nhtml[data-sky="day"] .vc figcaption{background:linear-gradient(transparent,rgba(250,245,233,.88))}\nhtml[data-sky="day"] .stage{background:#efe5cf}\nhtml[data-sky="day"] .stage .pg{background:#efe5cf}\nhtml[data-sky="day"] .jt{background:#f8f2e4}\nhtml[data-sky="day"] .jbox{background:rgba(250,245,233,.94)}\nhtml[data-sky="day"] .rv-c{background:rgba(250,245,233,.6)}\nhtml[data-sky="day"] .rv-form textarea,html[data-sky="day"] .rv-form input{background:rgba(250,245,233,.7)}\nhtml[data-sky="day"] .vsnd{background:rgba(250,245,233,.75)}\nhtml[data-sky="day"] .roomvid .snd{background:rgba(250,245,233,.78)}' + `
 html,body,nav,section,.card{transition:background-color .9s ease,color .9s ease,border-color .9s ease}
 html[data-sky="day"] .hero{background:radial-gradient(ellipse 70% 60% at 78% 30%,rgba(255,214,140,.35),transparent 70%),var(--bg)}
 html[data-sky="day"] img{filter:none}
@@ -138,11 +138,11 @@ html[data-sky="night"] #vglow{opacity:1;background:radial-gradient(ellipse 60% 4
   function banner() {
     try { if (sessionStorage.getItem('vwxClosed') === state.wx) return; } catch (e) {}
     var w = state.wx, t = state.temp, cold = t != null && t <= 5, temp = t != null ? t + '°C in Kitchener · ' : '';
-    var msg, link = '<a href="order.html">Order now</a>', ic = ICON.cloud;
+    var msg, link = '<a href="/order.html">Order now</a>', ic = ICON.cloud;
     if (w === 'snow') { ic = ICON.snow; msg = 'Snowy out? Warm up with hot Adrak Chai and a Matka Biryani.'; }
     else if (w === 'rain') { ic = ICON.rain; msg = 'Rainy day? Stay dry, order online and pick it up hot.'; }
-    else if (w === 'sun') { ic = ICON.sun; msg = cold ? 'Bright and chilly. Fresh naan from the tandoor is waiting.' : 'Beautiful day in Kitchener. Come dine with us on King St.'; link = '<a href="#reserve">Book a table</a>'; }
-    else if (w === 'stars') { ic = ICON.moon; msg = 'Dinner tonight? Matka curries, live naan and good company.'; link = '<a href="#reserve">Book a table</a>'; }
+    else if (w === 'sun') { ic = ICON.sun; msg = cold ? 'Bright and chilly. Fresh naan from the tandoor is waiting.' : 'Beautiful day in Kitchener. Come dine with us on King St.'; link = '<a href="/#reserve">Book a table</a>'; }
+    else if (w === 'stars') { ic = ICON.moon; msg = 'Dinner tonight? Matka curries, live naan and good company.'; link = '<a href="/#reserve">Book a table</a>'; }
     else { msg = cold ? 'Cozy weather for Matka Curries and Dal.' : 'Matka Biryani weather, every weather.'; }
     var el = document.getElementById('vwx');
     if (!el) { el = document.createElement('div'); el.id = 'vwx'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
