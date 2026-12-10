@@ -5,13 +5,15 @@
 //   POST /check    staff (PIN): look up a code — shows who it belongs to and if it is still valid
 //   POST /redeem   staff (PIN): marks a code as used so it can never be used again
 //   POST /export   staff (PIN): downloads the whole customer list as a CSV (opens in Excel)
+//   POST /orders   staff (PIN): today's open bills from Clover (needs CLOVER_REST_TOKEN with Orders read)
+//   POST /apply    staff (PIN): checks the code, puts the 10% discount on the chosen Clover bill, marks the code used
 //
 // Settings (Cloudflare → Worker → Settings):
 //   KV namespace binding  CLUB      (Workers & Pages → KV → create "videsi-club" → bind it as CLUB)
 //   STAFF_PIN   (Secret)  the PIN staff type on videsibarandgrill.com/redeem.html
 //   SITE                  https://videsibarandgrill.com
 //   OFFER_DAYS            60   (how many days a code stays valid)
-//   CLOVER_REST_TOKEN (Secret, optional)  Clover API token with Customers read + write.
+//   CLOVER_REST_TOKEN (Secret, optional)  Clover API token with Customers read + write and Orders read + write.
 //                         With it, every sign-up is also saved in Clover → Customers with a note
 //                         "Videsi 10% code VID-XXXXX – NOT USED", and the note changes to USED when staff redeem it.
 //   MERCHANT_ID           GVS3J6RNJM581
@@ -45,11 +47,13 @@ export default {
 
     try {
       if (path === '/signup') return json(...(await signup(body, env, ip)));
-      if (['/check', '/redeem', '/export'].includes(path)) {
+      if (['/check', '/redeem', '/export', '/orders', '/apply'].includes(path)) {
         const gate = await checkPin(body.pin, env, ip);
         if (gate) return json({ error: gate }, 401);
         if (path === '/check') return json(...(await check(body, env)));
         if (path === '/redeem') return json(...(await redeem(body, env)));
+        if (path === '/orders') return json(...(await openOrders(env)));
+        if (path === '/apply') return json(...(await applyToOrder(body, env)));
         const csv = await exportCsv(env);
         return new Response(csv, { headers: { ...cors, 'Content-Type': 'text/csv; charset=utf-8',
           'Content-Disposition': `attachment; filename="videsi-customers-${today()}.csv"` } });
@@ -156,7 +160,7 @@ async function redeem(b, env) {
   return [{ ok: true, status: 'used', rec }];
 }
 async function exportCsv(env) {
-  const cols = ['name', 'phone', 'email', 'code', 'cloverId', 'event', 'eventDate', 'guests', 'source', 'created', 'expires', 'usedAt', 'usedBy', 'orderTotal'];
+  const cols = ['name', 'phone', 'email', 'code', 'cloverId', 'orderId', 'event', 'eventDate', 'guests', 'source', 'created', 'expires', 'usedAt', 'usedBy', 'orderTotal'];
   const rows = [cols.join(',')];
   let cursor;
   do {
@@ -217,4 +221,43 @@ async function cloverUpsert(env, rec) {
     await cloverNote(env, id, noteFor(rec));
     return id;
   } catch { return ''; }
+}
+
+// ---------- Put the 10% straight onto an open Clover bill ----------
+async function openOrders(env) {
+  if (!env.CLOVER_REST_TOKEN) return [{ error: 'Clover is not connected yet.' }, 400];
+  const since = Date.now() - 16 * 3600e3; // bills opened in the last 16 hours
+  const q = `/orders?filter=${encodeURIComponent('state=open')}&filter=${encodeURIComponent('createdTime>' + since)}` +
+            `&expand=employee&orderBy=${encodeURIComponent('createdTime DESC')}&limit=40`;
+  let r;
+  try { r = await clover(env, q); } catch (e) { return [{ error: 'Could not reach Clover (' + e.message + ').' }, 502]; }
+  const orders = (r.elements || []).map(o => ({
+    id: o.id, title: o.title || '', note: (o.note || '').slice(0, 60), total: o.total || 0,
+    created: o.createdTime, server: (o.employee && o.employee.name) || '',
+  }));
+  return [{ orders }];
+}
+async function applyToOrder(b, env) {
+  if (!env.CLOVER_REST_TOKEN) return [{ error: 'Clover is not connected yet.' }, 400];
+  const rec = await env.CLUB.get('code:' + codeKey(b.code), 'json');
+  if (!rec) return [{ error: 'Code not found.' }, 404];
+  const st = status(rec);
+  if (st !== 'valid') return [{ error: st === 'used' ? `Already used on ${rec.usedAt.slice(0, 10)}.` : `Expired on ${rec.expires}.`, status: st, rec }, 409];
+  const orderId = String(b.orderId || '').replace(/[^A-Z0-9]/gi, '');
+  if (!orderId) return [{ error: 'Pick a bill first.' }, 400];
+  let order;
+  try { order = await clover(env, `/orders/${orderId}?expand=discounts`); } catch { return [{ error: 'That bill was not found in Clover.' }, 404]; }
+  if (order.state && order.state !== 'open') return [{ error: 'That bill is already paid or closed.' }, 409];
+  if ((order.discounts && order.discounts.elements || []).some(d => /Videsi 10%/.test(d.name || '')))
+    return [{ error: 'This bill already has a Videsi 10% discount.' }, 409];
+  try { await clover(env, `/orders/${orderId}/discounts`, 'POST', { name: `Videsi 10% ${rec.code}`, percentage: 10 }); }
+  catch (e) { return [{ error: 'Clover did not accept the discount (' + e.message + '). Nothing was used — add it on the POS instead.' }, 502]; }
+  rec.usedAt = new Date().toISOString();
+  rec.usedBy = clean(b.staff, 40);
+  rec.orderId = orderId;
+  rec.orderTotal = order.total ? (order.total / 100).toFixed(2) : '';
+  try { await clover(env, `/orders/${orderId}`, 'POST', { note: ((order.note ? order.note + ' | ' : '') + `Videsi 10% code ${rec.code} (${rec.name})`).slice(0, 255) }); } catch {}
+  if (!rec.cloverId) rec.cloverId = await cloverUpsert(env, rec); else await cloverNote(env, rec.cloverId, noteFor(rec));
+  await save(env, rec);
+  return [{ ok: true, status: 'used', rec }];
 }

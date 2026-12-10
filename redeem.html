@@ -29,6 +29,9 @@
   .ok { background:rgba(60,160,90,.18); border:1px solid #57b97a; }
   .bad { background:rgba(200,70,60,.18); border:1px solid #d9675c; }
   .big { font-family:"Cinzel",serif; font-size:20px; font-weight:700; margin-bottom:6px; }
+  .bill { display:flex; justify-content:space-between; align-items:center; width:100%; text-align:left; gap:10px; padding:16px; margin-bottom:10px; border-radius:14px; border:1px solid var(--gold); background:rgba(8,35,22,.75); color:#f3ead2; font-family:inherit; font-size:16px; cursor:pointer; }
+  .bill b { font-size:18px; } .bill small { display:block; color:#b9b493; font-size:12.5px; margin-top:3px; } .bill .amt { font-family:"Cinzel",serif; font-weight:700; color:var(--gold2); font-size:18px; white-space:nowrap; }
+  .done { text-align:center; padding:26px 10px; } .done .tick { font-size:64px; line-height:1; color:#57b97a; }
   .row { display:flex; gap:10px; } .row > div { flex:1; }
   .note { font-size:12.5px; color:#b9b493; line-height:1.6; margin-top:12px; }
   .note b { color:var(--gold2); }
@@ -51,17 +54,20 @@
     <button class="btn" id="check">Check Code</button>
     <div id="out" class="result hidden"></div>
     <div id="usebox" class="hidden">
-      <div class="row">
-        <div><label for="total">Order total $ <small>(opt.)</small></label><input id="total" inputmode="decimal" placeholder="450"></div>
-        <div><label for="staff">Your name</label><input id="staff" placeholder="Staff"></div>
-      </div>
-      <button class="btn red" id="use">✔ Mark as USED (10% given)</button>
+      <label for="staff">Your name</label>
+      <input id="staff" placeholder="Staff name">
+      <div class="big" style="margin:4px 0 8px;font-size:16px;color:var(--gold2)">Tap the customer’s bill:</div>
+      <div id="bills"><div class="note">Loading bills from Clover…</div></div>
+      <button class="btn ghost" id="reload" style="font-size:13px;padding:10px">↻ Refresh bills</button>
+      <details style="margin:6px 0 14px;font-size:13px;color:#b9b493"><summary style="cursor:pointer">Bill not listed? Add 10% on the POS yourself</summary>
+        <p style="margin:8px 0">Add the <b>“Signup 10%”</b> discount on the Clover POS, then tap below so the code can’t be used again.</p>
+        <button class="btn red" id="use">✔ Mark code as USED</button>
+      </details>
     </div>
     <button class="btn ghost" id="export">⬇ Download customer list (Excel/CSV)</button>
     <button class="btn ghost" id="logout" style="font-size:12px;padding:10px">Lock this device</button>
     <div class="note">
-      <b>How to give the discount:</b> 1) Check the code here. 2) If it says <b>VALID</b>, ring up the bill (dine-in or catering) on Clover and add the
-      <b>“Signup 10%”</b> discount. 3) Tap <b>Mark as USED</b> so it can never be used again — the customer’s note in Clover changes to USED too. Each code works only once.
+      <b>Easy as 1-2-3:</b> 1) Type the customer’s code → <b>Check Code</b>. 2) If it’s <b>VALID</b>, tap their bill. 3) Done — 10% is on the bill in Clover and the code can never be used again.
     </div>
   </div>
 </div>
@@ -105,6 +111,39 @@
       Signed up ${esc(day(r.created))} · valid until ${esc(r.expires)}${r.cloverId ? ' · <span style="color:#8fdba8">in Clover ✓</span>' : ''}
       ${r.usedAt ? `<br>Used ${esc(day(r.usedAt))}${r.usedBy ? ' by ' + esc(r.usedBy) : ''}${r.orderTotal ? ' · $' + esc(r.orderTotal) : ''}` : ''}`;
     $('usebox').classList.toggle('hidden', st !== 'valid');
+    if (st === 'valid') loadBills();
+  }
+  const money = c => '$' + (Number(c || 0) / 100).toFixed(2);
+  const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago'; };
+  async function loadBills(){
+    const box = $('bills'); box.innerHTML = '<div class="note">Loading bills from Clover…</div>';
+    try {
+      const r = await call('/orders', {}); const j = await r.json();
+      if (!r.ok) { box.innerHTML = '<div class="note">' + esc(j.error || 'Could not load bills.') + ' Use the option below.</div>'; return; }
+      if (!j.orders.length) { box.innerHTML = '<div class="note">No open bills right now. Start the bill on the POS, then tap Refresh.</div>'; return; }
+      box.innerHTML = '';
+      j.orders.forEach(o => {
+        const b = document.createElement('button'); b.className = 'bill'; b.type = 'button';
+        b.innerHTML = `<span><b>${esc(o.title || o.note || 'Bill ' + o.id.slice(-4))}</b><small>${esc(o.server ? o.server + ' · ' : '')}${esc(ago(o.created))}</small></span><span class="amt">${money(o.total)}</span>`;
+        b.onclick = () => applyBill(o);
+        box.appendChild(b);
+      });
+    } catch (e) { box.innerHTML = '<div class="note">Could not connect. Use the option below.</div>'; }
+  }
+  $('reload').onclick = loadBills;
+  async function applyBill(o){
+    const code = $('code').value.trim().toUpperCase();
+    if (!confirm(`Give 10% off on "${o.title || 'this bill'}" (${money(o.total)}) with code ${code}?`)) return;
+    store.set('videsiStaffName', $('staff').value.trim());
+    try {
+      const r = await call('/apply', { code, orderId: o.id, staff: $('staff').value });
+      const j = await r.json();
+      if (!r.ok) { alert(j.error || 'Could not apply.'); if (j.rec) render({ ...j, found: true }); return; }
+      $('usebox').classList.add('hidden');
+      $('out').className = 'result ok';
+      $('out').innerHTML = `<div class="done"><div class="tick">✔</div><div class="big">10% APPLIED</div>${esc(j.rec.name)} · ${esc(o.title || 'bill')}<br>The discount is on the bill in Clover.<br>Code ${esc(j.rec.code)} is now used.</div>`;
+      $('code').value = '';
+    } catch (e) { alert(e.message || 'Could not connect.'); }
   }
   $('check').onclick = async () => {
     const code = $('code').value.trim(); if (!code) return;
@@ -121,7 +160,7 @@
     try {
       const r = await call('/redeem', { code: $('code').value, staff: $('staff').value, orderTotal: $('total').value });
       const j = await r.json();
-      if (!r.ok) { render({ ...j, found: true }); alert(j.error); } else { render(j); alert('Done ✔ Code marked as used.'); }
+      if (!r.ok) { render({ ...j, found: true }); alert(j.error); } else { render(j); alert('Done ✔ Code marked as used. Make sure “Signup 10%” is on the bill in Clover.'); }
     } catch (e) { alert(e.message || 'Could not connect.'); }
     $('use').disabled = false;
   };
