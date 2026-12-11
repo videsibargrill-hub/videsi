@@ -48,3 +48,9 @@ One-time setup in Cloudflare (videsi-pay worker):
    open it from the home screen → tap **Start alerts**. Keep it plugged in, volume up, and set the screen
    timeout to "never" while charging (Developer options → Stay awake) so it never sleeps.
 Telegram (above) is optional and works alongside the app for owner/manager phones.
+
+### Alerts when the app is closed (push)
+After **Start alerts**, the app asks to allow notifications — tap **Allow**. That device (tablet or any staff/owner
+phone logged in with the PIN) now gets a notification for every new reservation/order even when the app is closed or
+the screen is off. Push keys are created automatically (stored in `ALERTS`); nothing extra to set up.
+The header button shows "Alerts when closed: ON". Tapping **Lock** turns alerts off for that device.
