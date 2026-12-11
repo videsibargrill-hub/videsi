@@ -54,3 +54,8 @@ After **Start alerts**, the app asks to allow notifications — tap **Allow**. T
 phone logged in with the PIN) now gets a notification for every new reservation/order even when the app is closed or
 the screen is off. Push keys are created automatically (stored in `ALERTS`); nothing extra to set up.
 The header button shows "Alerts when closed: ON". Tapping **Lock** turns alerts off for that device.
+
+### "Nobody answered" reminders (every 5 minutes)
+`videsi-pay` → Settings → **Triggers → Cron Triggers → Add** → `* * * * *` (every minute) → Save.
+If nobody taps "Got it" within 5 minutes, every logged-in phone/tablet gets "⏰ NOBODY ANSWERED" again
+(up to 3 times: at 5, 10 and 15 minutes).

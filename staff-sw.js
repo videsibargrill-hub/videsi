@@ -23,7 +23,9 @@ self.addEventListener('push', function (event) {
       var un = (j.events || []).filter(function (e) { return !e.ack; });
       count = un.length;
       if (un[0]) {
+        var late = un.filter(function (e) { return Date.now() - e.ts >= 5 * 60000; });
         title = un[0].title;
+        if (late.length) title = '⏰ NOBODY ANSWERED · ' + Math.round((Date.now() - late[late.length - 1].ts) / 60000) + ' min — ' + late[late.length - 1].title;
         body = [un[0].name, (un[0].lines || []).slice(0, 4).join(' · ')].filter(Boolean).join(' — ');
         if (count > 1) body = count + ' new · ' + body;
       }

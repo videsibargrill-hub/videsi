@@ -17,6 +17,8 @@
 const HST = 1300000; // 13% in Clover's rate format (10% = 1000000)
 
 export default {
+  // Cron trigger (every minute): re-alert phones when nobody tapped "Got it" for 5 minutes
+  async scheduled(event, env, ctx) { ctx.waitUntil(remindUnanswered(env)); },
   async fetch(req, env, ctx) {
     const site = env.SITE || 'https://videsibarandgrill.com';
     const cors = {
@@ -500,4 +502,18 @@ async function pushAll(env) {
     } catch (e) {}
   }));
   if (dead.length) await env.ALERTS.put('subs', JSON.stringify(subs.filter((s) => !dead.includes(s.endpoint))));
+}
+
+// ---------- "Nobody answered" reminders: every 5 min, up to 3 times, for alerts nobody acknowledged ----------
+async function remindUnanswered(env) {
+  if (!env.ALERTS) return;
+  const feed = await feedGet(env);
+  const now = Date.now();
+  const due = feed.filter((e) => !e.ack && e.kind !== 'test' && now - e.ts >= 5 * 60000 && (e.rem || 0) < 3 && now - (e.remTs || e.ts) >= 5 * 60000 && now - e.ts < 6 * 3600000);
+  if (!due.length) return;
+  due.forEach((e) => { e.rem = (e.rem || 0) + 1; e.remTs = now; });
+  await env.ALERTS.put('feed', JSON.stringify(feed));
+  await pushAll(env);
+  const list = due.map((e) => '• ' + esc(e.title) + (e.name ? ' — ' + esc(e.name) : '') + ' (' + Math.round((now - e.ts) / 60000) + ' min ago)').join('\n');
+  await alert(env, null, '⏰ <b>NOBODY ANSWERED</b>\n' + list + '\nOpen Videsi Orders and tap “Got it”.');
 }
