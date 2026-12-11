@@ -163,7 +163,7 @@ export default {
       const kind = tableTitle ? '🍽 TABLE ORDER · ' + tableTitle : body.preorder ? '📅 PRE-ORDER (dine-in) · arriving ' + pickup + ' · party of ' + (parseInt(body.party, 10) || 2) : '🛍 TAKEOUT ORDER · pay in person (' + how + ') · pickup ' + pickup;
       await notify(env, ctx, {
         kind: tableTitle ? 'table' : body.preorder ? 'preorder' : 'takeout',
-        title: kind, ref, name, phone,
+        title: kind, ref, name, phone, email: /^\S+@\S+\.\S+$/.test(email) ? email : '', readyText: pickup,
         lines: (notes ? ['📝 ' + notes] : []).concat(lineItems.filter((l) => l.note !== 'Tip').map((l) => l.unitQty + ' × ' + l.name)),
         total: 'Subtotal $' + (subtotal / 100).toFixed(2) + (tip ? ' · Tip $' + (tip / 100).toFixed(2) : '') + ' (+HST)',
         warn: pr.ok ? '' : 'Kitchen printer did NOT print — check Clover',
@@ -223,7 +223,13 @@ async function webhook(req, env, ctx) {
     ((o.lineItems && o.lineItems.elements) || []).forEach((l) => { lines[l.name] = (lines[l.name] || 0) + 1; });
     const note = ((o.lineItems && o.lineItems.elements && o.lineItems.elements[0] && o.lineItems.elements[0].note) || o.note || '');
     const ph = (note.match(/\b(\d{10})\b/) || [])[1] || '';
-    await notify(env, ctx, { kind: 'paid', title: '💳 PAID ONLINE ORDER · $' + ((pay.amount || o.total || 0) / 100).toFixed(2), phone: ph,
+    let em = '', nm = '';
+    try {
+      const cu = await (await fetch(api + '/orders/' + orderId + '?expand=customers', { headers: auth })).json();
+      const cid = cu.customers && cu.customers.elements && cu.customers.elements[0] && cu.customers.elements[0].id;
+      if (cid) { const c = await (await fetch(api + '/customers/' + cid + '?expand=emailAddresses', { headers: auth })).json(); em = (c.emailAddresses && c.emailAddresses.elements && c.emailAddresses.elements[0] && c.emailAddresses.elements[0].emailAddress) || ''; nm = [c.firstName, c.lastName].filter(Boolean).join(' '); }
+    } catch (e) {}
+    await notify(env, ctx, { kind: 'paid', title: '💳 PAID ONLINE ORDER · $' + ((pay.amount || o.total || 0) / 100).toFixed(2), phone: ph, email: em, name: nm,
       lines: [note].concat(Object.entries(lines).map(([n, q]) => q + ' × ' + n)), warn: pr.ok ? '' : 'Kitchen printer did NOT print — check Clover' });
   } catch (e) {}
   return new Response(pr.ok ? 'printed' : 'print failed ' + pr.status, { status: pr.ok ? 200 : 502 });
@@ -421,6 +427,7 @@ async function staffApi(req, env, reply) {
     const e = feed.find((x) => x.id === b.id);
     if (!e) return reply({ error: 'Order not found' }, 404);
     e.st = b.st; e.stBy = by; e.stTs = Date.now();
+    if (b.notified) e.notified = (e.notified || []).concat([String(b.notified).slice(0, 40)]);
     if (b.st === 'accepted') e.readyAt = Date.now() + Math.max(5, Math.min(120, parseInt(b.mins, 10) || 20)) * 60000;
     if (!e.ack) e.ack = { by, ts: Date.now() };
     await env.ALERTS.put('feed', JSON.stringify(feed));
@@ -434,14 +441,15 @@ async function staffApi(req, env, reply) {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(String(b.date || ''))) return list;
         out = { id: 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: ['reservation', 'party', 'catering', 'wedding', 'corporate', 'employee'].includes(b.kind) ? b.kind : 'reservation',
           date: b.date, time: String(b.time || '').slice(0, 20), guests: String(b.guests || '').slice(0, 10), name: String(b.name || '').slice(0, 60),
-          phone: String(b.phone || '').replace(/\D/g, '').slice(-10), email: '', note: String(b.note || '').slice(0, 600), status: 'confirmed', src: 'staff · ' + by, ts: Date.now() };
+          phone: String(b.phone || '').replace(/\D/g, '').slice(-10), email: /^\S+@\S+\.\S+$/.test(String(b.email || '')) ? String(b.email).slice(0, 120) : '', note: String(b.note || '').slice(0, 600), status: 'confirmed', src: 'staff · ' + by, ts: Date.now() };
         return list.concat([out]);
       }
       const x = list.find((y) => y.id === b.id);
       if (!x) return list;
       if (op === 'delete') return list.filter((y) => y.id !== b.id);
       if (op === 'status' && ['new', 'confirmed', 'declined', 'seated', 'noshow', 'cancelled'].includes(b.status)) { x.status = b.status; x.stBy = by; x.stTs = Date.now(); }
-      if (op === 'edit') ['date', 'time', 'guests', 'name', 'note'].forEach((k) => { if (b[k] != null) x[k] = String(b[k]).slice(0, k === 'note' ? 600 : 60); });
+      if (b.notified) x.notified = (x.notified || []).concat([String(b.notified).slice(0, 40)]);
+      if (op === 'edit') ['date', 'time', 'guests', 'name', 'note', 'email', 'phone'].forEach((k) => { if (b[k] != null) x[k] = String(b[k]).slice(0, k === 'note' ? 600 : k === 'email' ? 120 : 60); });
       out = x;
       return list;
     });

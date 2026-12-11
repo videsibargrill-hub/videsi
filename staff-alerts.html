@@ -111,6 +111,8 @@ main{padding:8px 14px 40px;display:grid;grid-template-columns:repeat(auto-fill,m
 .form{background:var(--card);border:1px solid var(--gold2);border-radius:14px;padding:12px;margin-bottom:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .form input,.form select,.form textarea{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0e2719;color:var(--txt);font:inherit}
 .form .full{grid-column:1/-1}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:40;background:#f4efe2;color:#13251a;padding:14px 18px;border-radius:14px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.4);max-width:92vw;display:flex;gap:10px;align-items:center}
+#toast a{background:#13251a;color:#f4efe2;padding:10px 14px;border-radius:10px;text-decoration:none;white-space:nowrap}
 </style></head><body>
 
 <section id="lock">
@@ -158,6 +160,7 @@ main{padding:8px 14px 40px;display:grid;grid-template-columns:repeat(auto-fill,m
  <button class="rv" id="rview">View details</button>
 </div>
 
+<div id="toast" class="hide"><span id="toastm"></span><a id="toasta" class="hide" href="#">📱 Text</a></div>
 <div id="start" class="hide">
  <div>
   <button class="big" id="startb">🔔 Start alerts</button>
@@ -238,11 +241,48 @@ function setOrder(e,st,mins){
   e.st=st;e.stBy=DEV;e.stTs=Date.now();if(st==='accepted')e.readyAt=Date.now()+(mins||20)*60000;if(!e.ack)e.ack={by:DEV,ts:Date.now()};
   renderAll();if(!events.some(function(x){return !x.ack}))hideRing();
   req('/staff/order',{id:e.id,st:st,mins:mins,by:DEV}).catch(function(err){alert('Not saved: '+err.message)});
+  tellGuest(e,orderMsg(e,st),st,function(k){req('/staff/order',{id:e.id,st:st,mins:mins,by:DEV,notified:k}).catch(function(){})});
 }
 function setBooking(b,status,ackId){
   b.status=status;b.stBy=DEV;renderAll();
   if(ackId)ack([ackId]);
   req('/staff/booking',{op:'status',id:b.id,status:status,by:DEV,ackId:ackId}).catch(function(err){alert('Not saved: '+err.message)});
+  if(b.kind==='reservation')tellGuest(b,bookingMsg(b,status),status,function(k){req('/staff/booking',{op:'status',id:b.id,status:status,by:DEV,notified:k}).catch(function(){})});
+  else if(status==='confirmed'&&b.phone)toast('Event confirmed — call '+first(b.name)+' to finalize menu & deposit',null,null);
+}
+// ---------- tell the customer (email automatically, text in one tap) ----------
+// Uses the same FormSubmit inbox as the website forms (read from the site's own reservation form)
+var FORM_TO=null;
+function formTo(){if(FORM_TO)return Promise.resolve(FORM_TO);return fetch('/').then(function(r){return r.text()}).then(function(t){var m=t.match(/formsubmit\.co\/(?:ajax\/)?([^"'\s<>]+)/);if(!m)throw 0;FORM_TO=m[1];return FORM_TO})}
+function first(n){return String(n||'there').trim().split(/\s+/)[0]}
+function niceDate(d){try{return new Date(d+'T12:00').toLocaleDateString('en-CA',{weekday:'long',month:'long',day:'numeric'})}catch(e){return d}}
+var SIGN='\n\nVidesi Bar & Grill\n146 King St W, Kitchener · 548-889-8190\nvidesibarandgrill.com';
+function bookingMsg(b,st){
+  var when=niceDate(b.date)+(b.time?' at '+b.time:'')+(b.guests?' · '+b.guests+' guests':'');
+  if(st==='confirmed')return {sub:'Your table at Videsi is confirmed',txt:'Hi '+first(b.name)+', your table at Videsi Bar & Grill is confirmed ✅\n'+when+'\n\nNeed to change or cancel? Just call 548-889-8190. See you soon!'+SIGN};
+  if(st==='declined')return {sub:'About your Videsi reservation',txt:'Hi '+first(b.name)+', thank you for choosing Videsi. Unfortunately we can’t take a table for '+when+'.\nPlease call 548-889-8190 and we’ll find you another time.'+SIGN};
+  if(st==='cancelled')return {sub:'Your Videsi reservation is cancelled',txt:'Hi '+first(b.name)+', your reservation for '+when+' has been cancelled. We hope to see you another time — call 548-889-8190 to rebook.'+SIGN};
+}
+function orderMsg(e,st){
+  var who=first(e.name),ref=e.ref?' #'+e.ref:'';
+  if(st==='accepted')return {sub:'Videsi received your order'+ref,txt:'Hi '+who+', Videsi has accepted your order'+ref+' ✅\nIt will be ready at about '+tstr(e.readyAt)+'.\n\nPickup: 146 King St W, Kitchener. Questions? Call 548-889-8190.'+SIGN};
+  if(st==='ready')return {sub:'Your Videsi order is ready'+ref,txt:'Hi '+who+', your order'+ref+' is ready 🔔 Come pick it up at 146 King St W, Kitchener.'+SIGN};
+  if(st==='rejected')return {sub:'About your Videsi order'+ref,txt:'Hi '+who+', sorry — we can’t make your order'+ref+' right now. Please call 548-889-8190 and we’ll help you.'+SIGN};
+}
+function smsHref(ph,txt){return 'sms:+1'+ph+(/iPhone|iPad|Macintosh/.test(navigator.userAgent)?'&':'?')+'body='+encodeURIComponent(txt)}
+var toastT=null;
+function toast(msg,ph,txt){$('toastm').textContent=msg;var a=$('toasta');if(ph&&txt){a.href=smsHref(ph,txt);a.classList.remove('hide')}else a.classList.add('hide');$('toast').classList.remove('hide');clearTimeout(toastT);toastT=setTimeout(function(){$('toast').classList.add('hide')},ph?15000:6000)}
+function emailGuest(to,name,m){
+  return formTo().then(function(dest){return fetch('https://formsubmit.co/ajax/'+dest,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},
+    body:JSON.stringify({_subject:'✔ Sent to guest: '+m.sub+' — '+name,_template:'table',_captcha:'false',_autoresponse:m.txt,name:name,email:to,Message:m.txt,'Sent by':DEV})})})
+   .then(function(r){return r.json().then(function(j){if(!r.ok||String(j.success)!=='true')throw 0})});
+}
+function tellGuest(rec,m,key,save){
+  if(!m)return;
+  if((rec.notified||[]).indexOf(key)>=0)return;
+  var em=rec.email,ph=rec.phone;
+  if(em){toast('📧 Emailing '+first(rec.name)+'…');emailGuest(em,rec.name||'Guest',m).then(function(){rec.notified=(rec.notified||[]).concat([key]);save(key);toast('📧 Email sent to '+first(rec.name)+'. Text them too?',ph,m.txt)}).catch(function(){toast('Email didn’t send — tap Text to message them',ph,m.txt)})}
+  else if(ph)toast('No email for '+first(rec.name)+' — tap Text to send it from this phone',ph,m.txt);
 }
 $('testb').onclick=function(){$('testb').textContent='Sending…';req('/staff/test',{by:DEV}).then(function(){$('testb').textContent='Test alert';viewMode=false;poll()}).catch(function(e){$('testb').textContent='Test alert';alert(e.message)})};
 // ---------- ring overlay ----------
@@ -386,15 +426,15 @@ function renderAgenda(){
   if(adding){
     var f=el('div','form');
     f.innerHTML='<select id="fk" class="full"><option value="reservation">Table reservation</option><option value="party">Private room / party</option><option value="catering">Catering</option><option value="corporate">Corporate</option><option value="wedding">Wedding</option></select>'+
-      '<input id="fd" type="date"><input id="ft" type="time" step="900"><input id="fn" placeholder="Guest name"><input id="fp" type="tel" placeholder="Phone"><input id="fg" type="number" min="1" placeholder="Guests"><input id="fx" placeholder="Note (birthday, high chair…)">'+
+      '<input id="fd" type="date"><input id="ft" type="time" step="900"><input id="fn" placeholder="Guest name"><input id="fp" type="tel" placeholder="Phone"><input id="fe" type="email" placeholder="Guest email (sends confirmation)" class="full"><input id="fg" type="number" min="1" placeholder="Guests"><input id="fx" placeholder="Note (birthday, high chair…)">'+
       '<button class="addb full" id="fs" style="margin:0">Save booking</button>';
     F.appendChild(f);$('fd').value=selDay;
     $('fs').onclick=function(){
       var t=$('ft').value,tt='';if(t){var h=+t.slice(0,2),mm=t.slice(3);tt=((h%12)||12)+':'+mm+' '+(h<12?'AM':'PM')}
-      var body={op:'add',kind:$('fk').value,date:$('fd').value,time:tt,name:$('fn').value,phone:$('fp').value,guests:$('fg').value,note:$('fx').value,by:DEV};
+      var body={op:'add',kind:$('fk').value,date:$('fd').value,time:tt,name:$('fn').value,phone:$('fp').value,email:$('fe').value,guests:$('fg').value,note:$('fx').value,by:DEV};
       if(!body.date||!body.name){alert('Add at least the date and the guest name');return}
       $('fs').textContent='Saving…';
-      req('/staff/booking',body).then(function(j){if(j.booking)bookings.push(j.booking);adding=false;selDay=body.date;calMonth=new Date(body.date+'T12:00');renderCal()}).catch(function(e){$('fs').textContent='Save booking';alert(e.message)});
+      req('/staff/booking',body).then(function(j){if(j.booking){bookings.push(j.booking);if(j.booking.kind==='reservation')tellGuest(j.booking,bookingMsg(j.booking,'confirmed'),'confirmed',function(k){req('/staff/booking',{op:'status',id:j.booking.id,status:'confirmed',by:DEV,notified:k}).catch(function(){})})}adding=false;selDay=body.date;calMonth=new Date(body.date+'T12:00');renderCal()}).catch(function(e){$('fs').textContent='Save booking';alert(e.message)});
     };
   }
   var dt=new Date(selDay+'T12:00');
@@ -405,9 +445,9 @@ function renderAgenda(){
   day.forEach(function(b){
     var k=el('div','ag');var top=el('div','top');
     top.appendChild(el('div','t',b.time||'—'));top.appendChild(el('div','n',b.name||'Guest'));top.appendChild(el('span','st '+b.status,b.status==='noshow'?'no-show':b.status));k.appendChild(top);
-    k.appendChild(el('div','ln',(KLABEL[b.kind]||b.kind)+(b.guests?' · '+b.guests+' guests':'')+(b.note?'\n'+b.note:'')+'\nFrom '+b.src+(b.stBy?' · '+b.status+' by '+b.stBy:'')));
+    k.appendChild(el('div','ln',(KLABEL[b.kind]||b.kind)+(b.guests?' · '+b.guests+' guests':'')+(b.note?'\n'+b.note:'')+(b.email?'\n✉ '+b.email:'')+((b.notified||[]).length?'\n📧 Guest emailed: '+b.notified.join(', '):'')+'\nFrom '+b.src+(b.stBy?' · '+b.status+' by '+b.stBy:'')));
     var s=el('div','sbtns');
-    if(b.phone){var a=el('a',null,'📞 '+fmtPh(b.phone));a.href='tel:+1'+b.phone;s.appendChild(a)}
+    if(b.phone){var a=el('a',null,'📞 '+fmtPh(b.phone));a.href='tel:+1'+b.phone;s.appendChild(a);var mm=bookingMsg(b,b.status==='new'?'confirmed':b.status);if(mm&&b.kind==='reservation'){var tx=el('a',null,'📱 Text');tx.href=smsHref(b.phone,mm.txt);s.appendChild(tx)}}
     function btn(lbl,st,cls){var x=el('button',cls||null,lbl);x.onclick=function(){if((st==='declined'||st==='cancelled')&&!confirm('Mark as '+st+'?'))return;var ev=events.find(function(e){return e.bk===b.id&&!e.ack});setBooking(b,st,ev?ev.id:null)};s.appendChild(x)}
     if(b.status==='new'){btn('✓ Confirm','confirmed','g');btn('Decline','declined')}
     else if(b.status==='confirmed'){btn('🪑 Seated','seated','g');btn('No-show','noshow');btn('Cancel','cancelled')}
