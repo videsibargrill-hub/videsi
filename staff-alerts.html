@@ -113,6 +113,15 @@ main{padding:8px 14px 40px;display:grid;grid-template-columns:repeat(auto-fill,m
 .form .full{grid-column:1/-1}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:40;background:#f4efe2;color:#13251a;padding:14px 18px;border-radius:14px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.4);max-width:92vw;display:flex;gap:10px;align-items:center}
 #toast a{background:#13251a;color:#f4efe2;padding:10px 14px;border-radius:10px;text-decoration:none;white-space:nowrap}
+.codes{max-width:640px;margin:0 auto;padding:18px 14px 60px}
+.codes h2{color:var(--gold);margin:6px 0}
+.crow{display:flex;gap:8px;margin:12px 0}
+.crow input{flex:1;padding:16px;font-size:22px;border-radius:12px;border:1px solid var(--line);background:#0e2719;color:var(--txt);text-transform:uppercase;letter-spacing:2px}
+.crow button{padding:0 20px;font-weight:800;font-size:17px;border-radius:12px}
+.ccard{border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;margin-top:8px;border:2px solid var(--line);background:var(--card)}
+.ccard.valid{border-color:var(--green)}.ccard.used,.ccard.expired,.ccard.bad{border-color:var(--red)}
+.cbig{font-size:22px;font-weight:900}
+.ccard.valid .cbig{color:var(--green)}.ccard.used .cbig,.ccard.expired .cbig,.ccard.bad .cbig{color:#ff8f8f}
 </style></head><body>
 
 <section id="lock">
@@ -135,7 +144,6 @@ main{padding:8px 14px 40px;display:grid;grid-template-columns:repeat(auto-fill,m
   <span class="pill"><span class="dot" id="dot"></span><span id="live">Connecting…</span></span>
   <span class="pill" id="clock"></span>
   <button class="pill" id="pushb">📲 Alerts when closed: …</button>
-  <a class="pill" href="/redeem.html" style="text-decoration:none">🎟 Check 10% code</a>
   <button class="pill" id="testb">Test alert</button>
   <button class="pill" id="lockb">Lock</button>
  </header>
@@ -143,6 +151,7 @@ main{padding:8px 14px 40px;display:grid;grid-template-columns:repeat(auto-fill,m
   <button class="tab on" data-p="pLive">🔔 Live</button>
   <button class="tab" data-p="pOrd">🛍 Orders</button>
   <button class="tab" data-p="pCal">📅 Bookings</button>
+  <button class="tab" data-p="pCode">🎟 10% Codes</button>
  </div>
  <div class="pane" id="pLive"><div class="chips" id="chips"></div><main id="list"></main></div>
  <div class="pane hide" id="pOrd"><div class="board" id="board"></div></div>
@@ -150,6 +159,14 @@ main{padding:8px 14px 40px;display:grid;grid-template-columns:repeat(auto-fill,m
   <div><div class="mhead"><button id="mprev">‹</button><h2 id="mtitle"></h2><button id="mtoday">Today</button><button id="mnext">›</button></div>
    <div class="grid" id="mgrid"></div></div>
   <div class="agenda"><button class="addb" id="addb">＋ Add booking (phone / walk-in)</button><div id="addf"></div><h3 id="agt"></h3><div id="agl"></div></div>
+ </div></div>
+
+ <div class="pane hide" id="pCode"><div class="codes">
+  <h2>Check a 10% code</h2>
+  <p class="sub">Guest shows the code from their email (VID-XXXXX). Each code works <b>one time only</b>.</p>
+  <div class="crow"><input id="cin" placeholder="VID-XXXXX" autocomplete="off" autocapitalize="characters"><button class="ok" id="cgo">Check code</button></div>
+  <div id="cres"></div>
+  <button class="callb" id="cexp" style="margin-top:22px;padding:12px 16px">⬇ Download customer list</button>
  </div></div>
 </section>
 
@@ -207,7 +224,7 @@ $('startb').onclick=function(){
   beep(0.05);$('start').classList.add('hide');keepAwake();started=true;poll();setInterval(poll,5000);savePin();pushInit().then(function(){if(/OFF/.test($('pushb').textContent))pushOn()});
   try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(function(){})}catch(e){}
 };
-[].forEach.call(document.querySelectorAll('.tab'),function(t){t.onclick=function(){pane=t.dataset.p;[].forEach.call(document.querySelectorAll('.tab'),function(x){x.classList.toggle('on',x===t)});['pLive','pOrd','pCal'].forEach(function(id){$(id).classList.toggle('hide',id!==pane)});renderAll()}});
+[].forEach.call(document.querySelectorAll('.tab'),function(t){t.onclick=function(){pane=t.dataset.p;[].forEach.call(document.querySelectorAll('.tab'),function(x){x.classList.toggle('on',x===t)});['pLive','pOrd','pCal','pCode'].forEach(function(id){$(id).classList.toggle('hide',id!==pane)});renderAll()}});
 // ---------- sound ----------
 function tone(f,t0,d,vol){var o=ctx.createOscillator(),g=ctx.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol,t0+0.02);g.gain.setValueAtTime(vol,t0+d-0.05);g.gain.linearRampToValueAtTime(0,t0+d);o.connect(g);g.connect(ctx.destination);o.start(t0);o.stop(t0+d+0.02)}
 function beep(vol){if(!ctx)return;try{ctx.resume();var t=ctx.currentTime+0.02;vol=vol==null?0.5:vol;[880,1175,880,1175].forEach(function(f,i){tone(f,t+i*0.28,0.24,vol)});tone(1568,t+1.25,0.45,vol)}catch(e){}}
@@ -285,6 +302,37 @@ function tellGuest(rec,m,key,save){
   if(em){toast('📧 Emailing '+first(rec.name)+'…');emailGuest(em,rec.name||'Guest',m).then(function(){rec.notified=(rec.notified||[]).concat([key]);save(key);toast('📧 Email sent to '+first(rec.name)+'. Text them too?',ph,m.txt)}).catch(function(){toast('Email didn’t send — tap Text to message them',ph,m.txt)})}
   else if(ph)toast('No email for '+first(rec.name)+' — tap Text to send it from this phone',ph,m.txt);
 }
+// ---------- 10% codes (Videsi Family) — same staff PIN ----------
+var CLUB='https://videsi-club.videsibargrill.workers.dev';
+function club(path,body){return fetch(CLUB+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({pin:PIN},body||{}))}).then(function(r){if(path==='/export'){if(!r.ok)return r.json().then(function(j){throw new Error(j.error||'Error')});return r.blob()}return r.json().then(function(j){if(!r.ok)throw Object.assign(new Error(j.error||('Error '+r.status)),{data:j});return j})})}
+function maskPh(p){p=String(p||'');return p.length>=4?'•••-•••-'+p.slice(-4):'—'}
+function maskEm(e){e=String(e||'');var i=e.indexOf('@');return i>1?e[0]+'•••'+e.slice(i):e||'—'}
+function fmtD(s){try{return new Date(s).toLocaleDateString('en-CA',{month:'short',day:'numeric',year:'numeric'})}catch(e){return s||''}}
+function codeView(res,errMsg,justUsed){
+  var R=$('cres');R.innerHTML='';
+  var rec=res&&res.rec, st=res&&res.status;
+  var box=el('div','ccard '+(st||'bad'));
+  var big={valid:'✅ VALID — give 10% off the total bill',used:'⛔ ALREADY USED — do NOT give the discount',expired:'⌛ EXPIRED — do NOT give the discount'}[st]||('⚠️ '+(errMsg||'Code not found'));
+  box.appendChild(el('div','cbig',big));
+  if(rec){
+    box.appendChild(el('div','ln','Code: '+rec.code+'\nName: '+(rec.name||'—')+'\nPhone: '+maskPh(rec.phone)+'   Email: '+maskEm(rec.email)+'\nSigned up: '+fmtD(rec.created)+' · Valid until: '+fmtD(rec.expires)+(rec.usedAt?'\nUsed: '+fmtD(rec.usedAt)+' '+new Date(rec.usedAt).toLocaleTimeString('en-CA',{hour:'numeric',minute:'2-digit'})+(rec.usedBy?' by '+rec.usedBy:'')+(rec.orderTotal?' · bill $'+rec.orderTotal:''):'')));
+    if(st==='valid'){
+      box.appendChild(el('div','sub','Ask the guest for their phone number — it must end in '+String(rec.phone||'').slice(-4)+'.'));
+      var row=el('div','crow');var t=el('input');t.id='ctot';t.placeholder='Bill total before discount (optional)';t.inputMode='decimal';row.appendChild(t);box.appendChild(row);
+      var b=el('button','ok','✓ Mark as USED and give 10%');b.style.padding='16px';b.style.fontSize='18px';
+      b.onclick=function(){if(!confirm('Mark '+rec.code+' as USED? It can never be used again.'))return;b.disabled=true;b.textContent='Saving…';
+        club('/redeem',{code:rec.code,staff:DEV,orderTotal:$('ctot').value}).then(function(j){codeView(j,'',true);toast('✓ '+rec.code+' marked used. In Clover add the “Signup 10%” discount to the bill.')}).catch(function(e){b.disabled=false;b.textContent='✓ Mark as USED and give 10%';codeView(e.data,e.message)})};
+      box.appendChild(b);
+    }else if(st==='used'&&justUsed){box.querySelector('.cbig').textContent='✅ DONE — code is now used. Give 10% off this bill.';box.className='ccard valid';box.appendChild(el('div','done','In Clover: add the “Signup 10%” discount to the bill.'))}
+  }
+  R.appendChild(box);
+}
+function codeCheck(){
+  var c=$('cin').value.trim();if(!c)return;$('cres').innerHTML='';$('cgo').textContent='Checking…';
+  club('/check',{code:c}).then(function(j){codeView(j)}).catch(function(e){codeView(e.data,e.message)}).then(function(){$('cgo').textContent='Check code'});
+}
+$('cgo').onclick=codeCheck;$('cin').onkeydown=function(e){if(e.key==='Enter')codeCheck()};
+$('cexp').onclick=function(){$('cexp').textContent='Preparing…';club('/export').then(function(b){var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='videsi-customers-'+iso(new Date())+'.csv';a.click();$('cexp').textContent='⬇ Download customer list'}).catch(function(e){$('cexp').textContent='⬇ Download customer list';alert(e.message)})};
 $('testb').onclick=function(){$('testb').textContent='Sending…';req('/staff/test',{by:DEV}).then(function(){$('testb').textContent='Test alert';viewMode=false;poll()}).catch(function(e){$('testb').textContent='Test alert';alert(e.message)})};
 // ---------- ring overlay ----------
 function showRing(){
