@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
 Disallow: /redeem.html
+Disallow: /staff-alerts.html
 
 Sitemap: https://videsibarandgrill.com/sitemap.xml

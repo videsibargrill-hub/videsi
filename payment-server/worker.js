@@ -21,8 +21,8 @@ export default {
     const site = env.SITE || 'https://videsibarandgrill.com';
     const cors = {
       'Access-Control-Allow-Origin': site,
-      'Access-Control-Allow-Methods': 'POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, X-Staff-Pin',
     };
     const reply = (obj, status = 200) =>
       new Response(JSON.stringify(obj), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -30,6 +30,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
     if (new URL(req.url).pathname === '/webhook') return webhook(req, env, ctx);
     if (new URL(req.url).pathname === '/alerts-setup') return alertsSetup(env);
+    if (new URL(req.url).pathname.startsWith('/staff/')) return staffApi(req, env, reply);
     if (req.method !== 'POST') return reply({ error: 'POST only' }, 405);
 
     let body;
@@ -158,7 +159,13 @@ export default {
       }
       const pr = await fetch(api + '/print_event', { method: 'POST', headers: auth, body: JSON.stringify({ orderRef: { id: order.id } }) });
       const kind = tableTitle ? '🍽 TABLE ORDER · ' + tableTitle : body.preorder ? '📅 PRE-ORDER (dine-in) · arriving ' + pickup + ' · party of ' + (parseInt(body.party, 10) || 2) : '🛍 TAKEOUT ORDER · pay in person (' + how + ') · pickup ' + pickup;
-      alert(env, ctx, orderText(kind, ref, name, phone, notes, lineItems, subtotal, tip) + (pr.ok ? '' : '\n⚠️ <b>Kitchen printer did NOT print — check Clover</b>'));
+      await notify(env, ctx, {
+        kind: tableTitle ? 'table' : body.preorder ? 'preorder' : 'takeout',
+        title: kind, ref, name, phone,
+        lines: (notes ? ['📝 ' + notes] : []).concat(lineItems.filter((l) => l.note !== 'Tip').map((l) => l.unitQty + ' × ' + l.name)),
+        total: 'Subtotal $' + (subtotal / 100).toFixed(2) + (tip ? ' · Tip $' + (tip / 100).toFixed(2) : '') + ' (+HST)',
+        warn: pr.ok ? '' : 'Kitchen printer did NOT print — check Clover',
+      });
       return reply({ ok: true, orderId: order.id, printed: pr.ok });
     }
 
@@ -213,9 +220,9 @@ async function webhook(req, env, ctx) {
     const lines = {};
     ((o.lineItems && o.lineItems.elements) || []).forEach((l) => { lines[l.name] = (lines[l.name] || 0) + 1; });
     const note = ((o.lineItems && o.lineItems.elements && o.lineItems.elements[0] && o.lineItems.elements[0].note) || o.note || '');
-    const txt = '💳 <b>PAID ONLINE ORDER</b> · $' + ((pay.amount || o.total || 0) / 100).toFixed(2) + '\n' + esc(note) + '\n' +
-      Object.entries(lines).map(([n, q]) => q + ' × ' + esc(n)).join('\n') + (pr.ok ? '' : '\n⚠️ <b>Kitchen printer did NOT print — check Clover</b>');
-    alert(env, ctx, txt);
+    const ph = (note.match(/\b(\d{10})\b/) || [])[1] || '';
+    await notify(env, ctx, { kind: 'paid', title: '💳 PAID ONLINE ORDER · $' + ((pay.amount || o.total || 0) / 100).toFixed(2), phone: ph,
+      lines: [note].concat(Object.entries(lines).map(([n, q]) => q + ' × ' + n)), warn: pr.ok ? '' : 'Kitchen printer did NOT print — check Clover' });
   } catch (e) {}
   return new Response(pr.ok ? 'printed' : 'print failed ' + pr.status, { status: pr.ok ? 200 : 502 });
 }
@@ -268,7 +275,7 @@ async function callServer(body, env, ctx, reply) {
   if (setupId) line.item = { id: setupId };
   await fetch(api + '/orders/' + o.id + '/line_items', { method: 'POST', headers: auth, body: JSON.stringify(line) });
   const pr = await fetch(api + '/print_event', { method: 'POST', headers: auth, body: JSON.stringify({ orderRef: { id: o.id } }) });
-  alert(env, ctx, '🔔 <b>CALL SERVER</b> · ' + esc(tableTitle) + ' · ' + why);
+  await notify(env, ctx, { kind: 'call', title: '🔔 CALL SERVER · ' + tableTitle, lines: [why] });
   const cleanup = new Promise((r) => setTimeout(r, 25000)).then(() => fetch(api + '/orders/' + o.id, { method: 'DELETE', headers: auth })).catch(() => {});
   if (ctx && ctx.waitUntil) ctx.waitUntil(cleanup);
   return reply({ ok: true, printed: pr.ok });
@@ -312,7 +319,20 @@ async function formAlert(body, env, ctx, reply) {
   if (seen.has(key)) return reply({ ok: true }); // same form sent twice within 10 minutes
   seen.set(key, now);
   const phone = String(f.Phone || f.phone || '').replace(/\D/g, '').slice(-10);
-  await alert(env, null, '<b>' + FORM_ICONS[type] + '</b>\n' + rows.join('\n') + (phone.length === 10 ? '\n📞 <a href="tel:+1' + phone + '">Call ' + phone.replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3') + '</a>' : ''));
+  const kv = Object.entries(f).filter(([k, v]) => !k.startsWith('_') && String(v).trim()).slice(0, 20).map(([k, v]) => String(k).slice(0, 40) + ': ' + String(v).slice(0, 600));
+  const date = String(f.Date || f['Event date'] || '').slice(0, 10);
+  let bk = null;
+  if (env.ALERTS && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    bk = {
+      id: 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: type, date,
+      time: String(f.Time || f['Start time'] || f['Delivery time'] || '').slice(0, 20), guests: String(f.Guests || f.Meals || '').slice(0, 10),
+      name: String(f.Name || '').slice(0, 60), phone: phone.length === 10 ? phone : '', email: String(f.email || f.Email || '').slice(0, 120),
+      note: [f.Occasion, f['Inquiry type'], f['Meeting type'], f.Company, f.Frequency, f.Requests, f.Message].filter((x) => x && String(x).trim() && x !== 'Just dining').join(' · ').slice(0, 600),
+      status: 'new', src: 'website', ts: Date.now(),
+    };
+    await bookingsSave(env, (b) => b.concat([bk]));
+  }
+  await notify(env, null, { kind: type, title: FORM_ICONS[type], phone: phone.length === 10 ? phone : '', name: String(f.Name || f.name || '').slice(0, 60), lines: kv, bk: bk ? bk.id : undefined });
   return reply({ ok: true });
 }
 
@@ -332,4 +352,104 @@ async function alertsSetup(env) {
   const list = Object.entries(chats).map(([id, t]) => '<li><b>' + esc(t) + '</b>: <code style="font-size:18px">' + id + '</code></li>').join('');
   return page(list ? '<h2>Your group</h2><ul>' + list + '</ul><p>Copy the number (including the minus sign) into the worker variable <b>TELEGRAM_CHAT_ID</b>, deploy, then reload this page to send a test alert.</p>'
     : '<h2>No group found yet</h2><p>Add the bot to your staff group, send any message in the group (like “hi”), then reload this page.</p>');
+}
+
+// ---------- Staff alert app (tablet) + Telegram, from one event ----------
+// KV binding ALERTS (namespace videsi-alerts) stores the last 3 days of events for videsibarandgrill.com/staff-alerts.html
+// STAFF_PIN (Secret) protects the staff app (same PIN as redeem.html).
+async function notify(env, ctx, ev) {
+  ev = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), ts: Date.now(), lines: [], ...ev };
+  const ph = ev.phone && String(ev.phone).length === 10 ? String(ev.phone) : '';
+  const html = '<b>' + esc(ev.title) + '</b>' + (ev.ref || ev.name ? '\n' + (ev.ref ? '#' + esc(ev.ref) + ' · ' : '') + esc(ev.name || '') : '') +
+    (ph ? '\n📞 <a href="tel:+1' + ph + '">' + ph.replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3') + '</a>' : '') +
+    (ev.lines.length ? '\n' + ev.lines.map(esc).join('\n') : '') + (ev.total ? '\n' + esc(ev.total) : '') + (ev.warn ? '\n⚠️ <b>' + esc(ev.warn) + '</b>' : '');
+  const jobs = [alert(env, null, html) || Promise.resolve()];
+  if (env.ALERTS) jobs.push(feedPush(env, ev).catch(() => {}));
+  const all = Promise.all(jobs);
+  if (ctx && ctx.waitUntil) ctx.waitUntil(all); else await all;
+}
+async function feedGet(env) { return (await env.ALERTS.get('feed', 'json')) || []; }
+async function feedPush(env, ev) {
+  const cut = Date.now() - 3 * 86400000;
+  const feed = (await feedGet(env)).filter((e) => e.ts > cut);
+  feed.unshift(ev);
+  await env.ALERTS.put('feed', JSON.stringify(feed.slice(0, 400)));
+}
+async function staffApi(req, env, reply) {
+  if (!env.ALERTS) return reply({ error: 'Alert storage (ALERTS) is not connected on the server yet.' }, 503);
+  if (!env.STAFF_PIN) return reply({ error: 'STAFF_PIN is not set on the server yet.' }, 503);
+  const ip = req.headers.get('CF-Connecting-IP') || 'x';
+  const fails = parseInt(await env.ALERTS.get('pinfail:' + ip)) || 0;
+  if (fails >= 10) return reply({ error: 'Too many wrong PINs. Try again in an hour.' }, 429);
+  if (String(req.headers.get('X-Staff-Pin') || '') !== String(env.STAFF_PIN)) {
+    await env.ALERTS.put('pinfail:' + ip, String(fails + 1), { expirationTtl: 3600 });
+    return reply({ error: 'Wrong PIN.' }, 401);
+  }
+  const path = new URL(req.url).pathname;
+  if (path === '/staff/feed') return reply({ ok: true, now: Date.now(), events: await feedGet(env), bookings: await bookingsGet(env) });
+  if (req.method !== 'POST') return reply({ error: 'POST only' }, 405);
+  let b = {}; try { b = JSON.parse(await req.text()); } catch {}
+  if (path === '/staff/ack') {
+    const feed = await feedGet(env);
+    const ids = Array.isArray(b.ids) ? b.ids : [b.id];
+    let n = 0;
+    feed.forEach((e) => { if (ids.includes(e.id) && !e.ack) { e.ack = { by: String(b.by || 'Staff').slice(0, 30), ts: Date.now() }; n++; } });
+    await env.ALERTS.put('feed', JSON.stringify(feed));
+    return reply({ ok: true, acked: n });
+  }
+  const by = String(b.by || 'Staff').slice(0, 30);
+  if (path === '/staff/order') {
+    const ST = ['accepted', 'ready', 'done', 'rejected'];
+    if (!ST.includes(b.st)) return reply({ error: 'Bad status' }, 400);
+    const feed = await feedGet(env);
+    const e = feed.find((x) => x.id === b.id);
+    if (!e) return reply({ error: 'Order not found' }, 404);
+    e.st = b.st; e.stBy = by; e.stTs = Date.now();
+    if (b.st === 'accepted') e.readyAt = Date.now() + Math.max(5, Math.min(120, parseInt(b.mins, 10) || 20)) * 60000;
+    if (!e.ack) e.ack = { by, ts: Date.now() };
+    await env.ALERTS.put('feed', JSON.stringify(feed));
+    return reply({ ok: true, event: e });
+  }
+  if (path === '/staff/booking') {
+    const op = b.op;
+    let out = null;
+    await bookingsSave(env, (list) => {
+      if (op === 'add') {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(b.date || ''))) return list;
+        out = { id: 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: ['reservation', 'party', 'catering', 'wedding', 'corporate', 'employee'].includes(b.kind) ? b.kind : 'reservation',
+          date: b.date, time: String(b.time || '').slice(0, 20), guests: String(b.guests || '').slice(0, 10), name: String(b.name || '').slice(0, 60),
+          phone: String(b.phone || '').replace(/\D/g, '').slice(-10), email: '', note: String(b.note || '').slice(0, 600), status: 'confirmed', src: 'staff · ' + by, ts: Date.now() };
+        return list.concat([out]);
+      }
+      const x = list.find((y) => y.id === b.id);
+      if (!x) return list;
+      if (op === 'delete') return list.filter((y) => y.id !== b.id);
+      if (op === 'status' && ['new', 'confirmed', 'declined', 'seated', 'noshow', 'cancelled'].includes(b.status)) { x.status = b.status; x.stBy = by; x.stTs = Date.now(); }
+      if (op === 'edit') ['date', 'time', 'guests', 'name', 'note'].forEach((k) => { if (b[k] != null) x[k] = String(b[k]).slice(0, k === 'note' ? 600 : 60); });
+      out = x;
+      return list;
+    });
+    if (b.ackId) {
+      const feed = await feedGet(env);
+      feed.forEach((e) => { if (e.id === b.ackId && !e.ack) e.ack = { by, ts: Date.now() }; });
+      await env.ALERTS.put('feed', JSON.stringify(feed));
+    }
+    return reply({ ok: true, booking: out });
+  }
+  if (path === '/staff/test') {
+    await notify(env, null, { kind: 'test', title: '✅ TEST ALERT', lines: ['Sent from ' + String(b.by || 'the staff app').slice(0, 30) + '. Tap “Got it” to stop the ring.'] });
+    return reply({ ok: true });
+  }
+  return reply({ error: 'Not found' }, 404);
+}
+
+// Bookings calendar (reservations, private room, catering, corporate) — kept 90 days after the date
+async function bookingsGet(env) { return (await env.ALERTS.get('bookings', 'json')) || []; }
+async function bookingsSave(env, fn) {
+  const cut = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10);
+  let list = (await bookingsGet(env)).filter((b) => b.date >= cut);
+  list = fn(list) || list;
+  list.sort((a, b) => (a.date + a.time < b.date + b.time ? -1 : 1));
+  await env.ALERTS.put('bookings', JSON.stringify(list.slice(-2000)));
+  return list;
 }

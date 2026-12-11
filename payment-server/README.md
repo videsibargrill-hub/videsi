@@ -32,3 +32,19 @@ private room, feedback) is posted to one Telegram group on the staff's phones. E
 6. Add variable **TELEGRAM_CHAT_ID** = that number → Deploy → reload `/alerts-setup` → a test alert arrives in the group.
 
 Never put the bot token in the website files.
+
+## Videsi Orders app (tablet at the restaurant)
+
+`https://videsibarandgrill.com/staff-alerts.html`, staff PIN protected. It rings and flashes until someone taps
+**Got it**, has an **Orders** board (Accept with ready time → Ready → Picked up) and a **Bookings** month calendar
+(website reservations, private room, catering, corporate + bookings staff add for phone calls / walk-ins).
+
+One-time setup in Cloudflare (videsi-pay worker):
+1. Workers & Pages → **KV** → Create namespace `videsi-alerts`.
+2. `videsi-pay` → Settings → **Bindings** → Add → KV namespace: variable name `ALERTS`, namespace `videsi-alerts`.
+3. `videsi-pay` → Settings → Variables and Secrets → add **STAFF_PIN** (Secret) — same PIN as redeem.html.
+4. Edit code → paste the new `worker.js` → Deploy.
+5. On the tablet (Chrome): open the page → enter PIN + device name → ⋮ menu → **Add to Home screen** →
+   open it from the home screen → tap **Start alerts**. Keep it plugged in, volume up, and set the screen
+   timeout to "never" while charging (Developer options → Stay awake) so it never sleeps.
+Telegram (above) is optional and works alongside the app for owner/manager phones.

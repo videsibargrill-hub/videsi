@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Videsi Orders &amp; Reservations</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0b1f15">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Videsi Orders">
+<link rel="manifest" href="/staff-alerts.webmanifest">
+<link rel="icon" href="/staff-icon-192.png">
+<link rel="apple-touch-icon" href="/staff-icon-192.png">
+<style>
+:root{--bg:#0b1f15;--card:#12301f;--line:#2a4a36;--gold:#e8cf8e;--gold2:#c9a45c;--txt:#f4efe2;--muted:#a9b8ad;--red:#e5484d;--green:#3ccf7a}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px}
+.hide{display:none!important}
+/* lock */
+#lock{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.lbox{width:100%;max-width:380px;text-align:center}
+.lbox img{width:96px;height:96px;border-radius:24px}
+.lbox h1{font-size:26px;margin:14px 0 4px;color:var(--gold)}
+.lbox p{color:var(--muted);margin:0 0 18px}
+.lbox input{width:100%;padding:16px;font-size:22px;text-align:center;border-radius:12px;border:1px solid var(--line);background:#0e2719;color:var(--txt);margin-bottom:12px;letter-spacing:2px}
+.lbox input#dev{font-size:17px;letter-spacing:0}
+.big{width:100%;padding:18px;font-size:20px;font-weight:700;background:var(--gold);color:#13251a}
+.err{color:#ff8f8f;min-height:22px;margin-top:10px}
+/* top bar */
+header{position:sticky;top:0;z-index:5;background:rgba(11,31,21,.97);border-bottom:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header img{width:40px;height:40px;border-radius:10px}
+.ttl{font-weight:800;font-size:19px;color:var(--gold);line-height:1.1}
+.sub{font-size:13px;color:var(--muted)}
+.sp{flex:1}
+.pill{padding:8px 12px;border-radius:999px;background:#0e2719;border:1px solid var(--line);color:var(--txt);font-size:14px;white-space:nowrap}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--muted);margin-right:6px;vertical-align:middle}
+.dot.on{background:var(--green);box-shadow:0 0 0 4px rgba(60,207,122,.18)}.dot.off{background:var(--red)}
+#clock{font-variant-numeric:tabular-nums;font-weight:700;font-size:18px}
+.chips{display:flex;gap:8px;padding:12px 14px 4px;overflow-x:auto}
+.chip{padding:9px 14px;border-radius:999px;background:#0e2719;border:1px solid var(--line);color:var(--txt);white-space:nowrap}
+.chip.on{background:var(--gold);color:#13251a;border-color:var(--gold);font-weight:700}
+.chip b{margin-left:6px;background:var(--red);color:#fff;border-radius:999px;padding:0 7px;font-size:13px}
+main{padding:8px 14px 40px;display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
+.day{grid-column:1/-1;color:var(--gold2);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:13px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 14px 12px;display:flex;flex-direction:column;gap:8px}
+.card.new{border:2px solid var(--gold);animation:glow 1.2s ease-in-out infinite alternate}
+@keyframes glow{from{box-shadow:0 0 0 0 rgba(232,207,142,.0)}to{box-shadow:0 0 22px 2px rgba(232,207,142,.35)}}
+.ch{display:flex;gap:8px;align-items:flex-start}
+.ct{font-weight:800;font-size:18px;flex:1}
+.tm{color:var(--muted);font-size:13px;white-space:pre-line;text-align:right}
+.who{font-size:16px}
+.ln{color:#dfe7df;font-size:15px;white-space:pre-wrap;word-break:break-word}
+.tot{color:var(--gold);font-weight:700}
+.warn{background:rgba(229,72,77,.15);border:1px solid var(--red);color:#ffb3b3;padding:8px 10px;border-radius:10px;font-weight:700}
+.acts{display:flex;gap:8px;margin-top:4px}
+.acts a,.acts button{flex:1;text-align:center;padding:13px;border-radius:12px;font-weight:700;text-decoration:none;font-size:16px}
+.ok{background:var(--green);color:#06210f}
+.callb{background:#0e2719;border:1px solid var(--line);color:var(--txt)}
+.done{color:var(--green);font-size:14px}
+.empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:60px 10px}
+/* ringing overlay */
+#ring{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:#7a1416;animation:flash .7s steps(2) infinite}
+@keyframes flash{0%{background:#7a1416}50%{background:#0b1f15}}
+#ring .rk{font-size:clamp(30px,6vw,56px);font-weight:900;color:#fff;line-height:1.1}
+#ring .rd{font-size:clamp(18px,3vw,26px);color:var(--gold);margin:14px 0 6px;max-width:900px;white-space:pre-wrap}
+#ring .rc{color:#fff;opacity:.85;margin-bottom:26px;font-size:18px}
+#ring button{padding:24px 60px;font-size:30px;font-weight:900;background:var(--green);color:#06210f;border-radius:20px;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+#ring .rv{margin-top:14px;background:transparent;color:#fff;text-decoration:underline;font-size:17px;padding:10px;box-shadow:none}
+#start{position:fixed;inset:0;z-index:30;background:rgba(11,31,21,.97);display:flex;align-items:center;justify-content:center;padding:24px;text-align:center}
+#start .big{max-width:420px;font-size:24px;padding:24px}
+#start p{color:var(--muted);max-width:420px;margin:16px auto 0}
+
+.tabs{display:flex;gap:6px;padding:10px 14px 0}
+.tab{flex:1;padding:14px 10px;border-radius:14px 14px 0 0;background:#0e2719;border:1px solid var(--line);border-bottom:0;color:var(--muted);font-weight:800;font-size:17px}
+.tab.on{background:var(--card);color:var(--gold)}
+.tab b{margin-left:6px;background:var(--red);color:#fff;border-radius:999px;padding:0 8px;font-size:14px}
+.pane{border-top:1px solid var(--line)}
+/* orders board */
+.board{display:grid;grid-template-columns:repeat(4,minmax(240px,1fr));gap:12px;padding:12px 14px 40px;overflow-x:auto}
+.col h3{margin:4px 0 10px;font-size:15px;letter-spacing:.06em;text-transform:uppercase;color:var(--gold2)}
+.col .card{margin-bottom:10px}
+.mins{display:flex;gap:6px;flex-wrap:wrap}
+.mins button{flex:1;min-width:58px;padding:12px 6px;background:var(--green);color:#06210f;font-weight:800}
+.rej{background:#3a1416;color:#ffb3b3;border:1px solid #6b2a2d}
+.readyb{background:var(--gold);color:#13251a}
+.cnt{font-weight:800;font-size:20px;color:var(--gold)}
+.cnt.late{color:#ff8f8f}
+/* calendar */
+.cal{padding:12px 14px 40px;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,1fr);gap:16px}
+@media(max-width:900px){.cal{grid-template-columns:1fr}.board{grid-template-columns:repeat(4,85vw)}}
+.mhead{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.mhead h2{flex:1;margin:0;font-size:22px;color:var(--gold)}
+.mhead button{padding:10px 16px;background:#0e2719;border:1px solid var(--line);color:var(--txt)}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.dow{text-align:center;color:var(--muted);font-size:13px;font-weight:700}
+.dc{min-height:86px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px;text-align:left;color:var(--txt);display:flex;flex-direction:column;gap:3px}
+.dc.out{opacity:.35}.dc.today{border:2px solid var(--gold)}.dc.sel{background:#1d4a31}
+.dn{font-weight:800;font-size:15px}
+.bdg{font-size:12px;border-radius:6px;padding:2px 5px;background:#0e2719;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bdg.new{background:var(--red);color:#fff}.bdg.ev{background:#6b4e12;color:#ffe7ad}
+.agenda h3{margin:0 0 10px;color:var(--gold);font-size:20px}
+.ag{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.ag .top{display:flex;gap:10px;align-items:baseline}
+.ag .t{font-weight:900;font-size:20px;color:var(--gold);min-width:84px}
+.ag .n{font-weight:800;font-size:17px;flex:1}
+.st{font-size:12px;font-weight:800;border-radius:999px;padding:3px 9px;text-transform:uppercase}
+.st.new{background:var(--red);color:#fff}.st.confirmed{background:var(--green);color:#06210f}.st.declined,.st.cancelled,.st.noshow{background:#444;color:#ddd}.st.seated{background:var(--gold);color:#13251a}
+.sbtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.sbtns button,.sbtns a{flex:1;min-width:80px;padding:11px 6px;font-weight:700;text-align:center;text-decoration:none;border-radius:10px;background:#0e2719;border:1px solid var(--line);color:var(--txt);font-size:15px}
+.sbtns .g{background:var(--green);color:#06210f;border:0}
+.addb{width:100%;padding:14px;background:var(--gold);color:#13251a;font-weight:800;font-size:17px;margin-bottom:12px}
+.form{background:var(--card);border:1px solid var(--gold2);border-radius:14px;padding:12px;margin-bottom:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.form input,.form select,.form textarea{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0e2719;color:var(--txt);font:inherit}
+.form .full{grid-column:1/-1}
+</style></head><body>
+
+<section id="lock">
+ <div class="lbox">
+  <img src="/staff-icon-192.png" alt="">
+  <h1>Videsi Orders</h1>
+  <p>Staff only. Enter the staff PIN.</p>
+  <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="Staff PIN">
+  <input id="dev" type="text" placeholder="This device (e.g. Front tablet)" maxlength="30">
+  <button class="big" id="go">Unlock</button>
+  <div class="err" id="err"></div>
+ </div>
+</section>
+
+<section id="app" class="hide">
+ <header>
+  <img src="/staff-icon-192.png" alt="">
+  <div><div class="ttl">Videsi Orders</div><div class="sub" id="devname"></div></div>
+  <div class="sp"></div>
+  <span class="pill"><span class="dot" id="dot"></span><span id="live">Connecting…</span></span>
+  <span class="pill" id="clock"></span>
+  <button class="pill" id="testb">Test alert</button>
+  <button class="pill" id="lockb">Lock</button>
+ </header>
+ <div class="tabs">
+  <button class="tab on" data-p="pLive">🔔 Live</button>
+  <button class="tab" data-p="pOrd">🛍 Orders</button>
+  <button class="tab" data-p="pCal">📅 Bookings</button>
+ </div>
+ <div class="pane" id="pLive"><div class="chips" id="chips"></div><main id="list"></main></div>
+ <div class="pane hide" id="pOrd"><div class="board" id="board"></div></div>
+ <div class="pane hide" id="pCal"><div class="cal">
+  <div><div class="mhead"><button id="mprev">‹</button><h2 id="mtitle"></h2><button id="mtoday">Today</button><button id="mnext">›</button></div>
+   <div class="grid" id="mgrid"></div></div>
+  <div class="agenda"><button class="addb" id="addb">＋ Add booking (phone / walk-in)</button><div id="addf"></div><h3 id="agt"></h3><div id="agl"></div></div>
+ </div></div>
+</section>
+
+<div id="ring" class="hide">
+ <div class="rk" id="rk"></div>
+ <div class="rd" id="rd"></div>
+ <div class="rc" id="rc"></div>
+ <button id="rok">✓ GOT IT</button>
+ <button class="rv" id="rview">View details</button>
+</div>
+
+<div id="start" class="hide">
+ <div>
+  <button class="big" id="startb">🔔 Start alerts</button>
+  <p>Tap once so the tablet is allowed to ring. Keep this screen open, the tablet plugged in, and the volume up.</p>
+ </div>
+</div>
+
+<script>
+(function(){
+var API='https://videsi-pay.videsibargrill.workers.dev';
+var $=function(id){return document.getElementById(id)};
+function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+var PIN=localStorage.getItem('vs_pin')||'', DEV=localStorage.getItem('vs_dev')||'';
+var events=[], bookings=[], filter='all', ctx=null, ringTimer=null, lastOk=0, seenIds={}, viewMode=false, started=false;
+var pane='pLive', calMonth=new Date(), selDay=iso(new Date()), adding=false;
+var ORD=['takeout','paid','table','preorder'];
+var GROUPS={all:{t:'All'},res:{t:'📅 Reservations',k:['reservation']},ord:{t:'🛍 Orders',k:ORD},ev:{t:'🍛 Catering & Events',k:['catering','party','wedding','corporate','employee']},call:{t:'🔔 Table calls',k:['call']},msg:{t:'✉️ Messages',k:['inquiry','feedback','test']}};
+var KLABEL={reservation:'Table',party:'Private room',catering:'Catering',wedding:'Wedding',corporate:'Corporate',employee:'Employee meals'};
+
+function iso(d){return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
+function req(path,body){
+  return fetch(API+path,{method:body?'POST':'GET',headers:{'X-Staff-Pin':PIN,'Content-Type':'text/plain'},body:body?JSON.stringify(body):undefined})
+   .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||('Error '+r.status));return j})});
+}
+// ---------- lock ----------
+function unlock(){
+  var p=$('pin').value.trim(),d=$('dev').value.trim()||'Tablet';
+  if(!p){$('err').textContent='Enter the staff PIN';return}
+  $('err').textContent='Checking…';PIN=p;
+  req('/staff/feed').then(function(j){localStorage.setItem('vs_pin',p);localStorage.setItem('vs_dev',d);DEV=d;showApp(j)})
+   .catch(function(e){$('err').textContent=e.message;PIN=''});
+}
+$('go').onclick=unlock;$('pin').onkeydown=function(e){if(e.key==='Enter')unlock()};
+$('dev').value=DEV;
+$('lockb').onclick=function(){if(!window.confirm('Lock this screen? Alerts stop until someone enters the PIN again.'))return;localStorage.removeItem('vs_pin');location.reload()};
+function showApp(j){
+  $('lock').classList.add('hide');$('app').classList.remove('hide');$('devname').textContent=DEV;
+  apply(j);(j.events||[]).forEach(function(e){seenIds[e.id]=1});renderAll();
+  $('start').classList.remove('hide');
+}
+$('startb').onclick=function(){
+  try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume()}catch(e){}
+  beep(0.05);$('start').classList.add('hide');keepAwake();started=true;poll();setInterval(poll,5000);
+  try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(function(){})}catch(e){}
+};
+[].forEach.call(document.querySelectorAll('.tab'),function(t){t.onclick=function(){pane=t.dataset.p;[].forEach.call(document.querySelectorAll('.tab'),function(x){x.classList.toggle('on',x===t)});['pLive','pOrd','pCal'].forEach(function(id){$(id).classList.toggle('hide',id!==pane)});renderAll()}});
+// ---------- sound ----------
+function tone(f,t0,d,vol){var o=ctx.createOscillator(),g=ctx.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol,t0+0.02);g.gain.setValueAtTime(vol,t0+d-0.05);g.gain.linearRampToValueAtTime(0,t0+d);o.connect(g);g.connect(ctx.destination);o.start(t0);o.stop(t0+d+0.02)}
+function beep(vol){if(!ctx)return;try{ctx.resume();var t=ctx.currentTime+0.02;vol=vol==null?0.5:vol;[880,1175,880,1175].forEach(function(f,i){tone(f,t+i*0.28,0.24,vol)});tone(1568,t+1.25,0.45,vol)}catch(e){}}
+function startRing(){if(ringTimer)return;beep();if(navigator.vibrate)navigator.vibrate([400,200,400]);ringTimer=setInterval(function(){beep();if(navigator.vibrate)navigator.vibrate([400,200,400])},3500)}
+function stopRing(){clearInterval(ringTimer);ringTimer=null}
+function keepAwake(){try{if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(function(){})}catch(e){}}
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&started){keepAwake();poll()}});
+// ---------- data ----------
+function apply(j){events=j.events||[];bookings=j.bookings||[]}
+function poll(){
+  if(!PIN)return;
+  req('/staff/feed').then(function(j){
+    lastOk=Date.now();setLive(true);apply(j);
+    var fresh=events.filter(function(e){return !e.ack&&!seenIds[e.id]});
+    events.forEach(function(e){seenIds[e.id]=1});
+    if(fresh.length)viewMode=false;
+    renderAll();
+    if(events.some(function(e){return !e.ack})){if(!viewMode)showRing()}else{hideRing();viewMode=false}
+  }).catch(function(e){
+    if(/PIN/i.test(e.message)){localStorage.removeItem('vs_pin');location.reload();return}
+    setLive(false,e.message);
+  });
+}
+setInterval(function(){if(lastOk&&Date.now()-lastOk>20000)setLive(false)},5000);
+function setLive(ok,msg){$('dot').className='dot '+(ok?'on':'off');$('live').textContent=ok?'Live':'OFFLINE'+(msg&&!/fetch/i.test(msg)?' · '+msg:' · check Wi-Fi');if(!ok&&lastOk&&Date.now()-lastOk>60000)beep(0.25)}
+function ack(ids){
+  events.forEach(function(e){if(ids.indexOf(e.id)>=0&&!e.ack)e.ack={by:DEV,ts:Date.now()}});renderAll();
+  if(!events.some(function(e){return !e.ack}))hideRing();
+  req('/staff/ack',{ids:ids,by:DEV}).catch(function(){setTimeout(function(){req('/staff/ack',{ids:ids,by:DEV}).catch(function(){})},3000)});
+}
+function setOrder(e,st,mins){
+  e.st=st;e.stBy=DEV;e.stTs=Date.now();if(st==='accepted')e.readyAt=Date.now()+(mins||20)*60000;if(!e.ack)e.ack={by:DEV,ts:Date.now()};
+  renderAll();if(!events.some(function(x){return !x.ack}))hideRing();
+  req('/staff/order',{id:e.id,st:st,mins:mins,by:DEV}).catch(function(err){alert('Not saved: '+err.message)});
+}
+function setBooking(b,status,ackId){
+  b.status=status;b.stBy=DEV;renderAll();
+  if(ackId)ack([ackId]);
+  req('/staff/booking',{op:'status',id:b.id,status:status,by:DEV,ackId:ackId}).catch(function(err){alert('Not saved: '+err.message)});
+}
+$('testb').onclick=function(){$('testb').textContent='Sending…';req('/staff/test',{by:DEV}).then(function(){$('testb').textContent='Test alert';viewMode=false;poll()}).catch(function(e){$('testb').textContent='Test alert';alert(e.message)})};
+// ---------- ring overlay ----------
+function showRing(){
+  var un=events.filter(function(e){return !e.ack});if(!un.length)return hideRing();
+  var e=un[0];$('rk').textContent=e.title;
+  var d=[];if(e.name)d.push(e.name);if(e.phone)d.push(fmtPh(e.phone));
+  $('rd').textContent=(d.length?d.join(' · ')+'\n':'')+(e.lines||[]).slice(0,6).join('\n');
+  $('rc').textContent=un.length>1?(un.length+' new alerts waiting'):'';
+  $('rok').textContent=un.length>1?'✓ GOT IT ('+un.length+')':'✓ GOT IT';
+  $('ring').classList.remove('hide');startRing();
+}
+function hideRing(){$('ring').classList.add('hide');stopRing()}
+$('rok').onclick=function(){
+  var un=events.filter(function(e){return !e.ack});
+  ack(un.map(function(e){return e.id}));viewMode=false;
+  // jump to the right screen so staff can accept / confirm
+  var e=un[0];if(e&&ORD.indexOf(e.kind)>=0)goTab('pOrd');else if(e&&e.bk){var b=bookings.find(function(x){return x.id===e.bk});if(b){selDay=b.date;calMonth=new Date(b.date+'T12:00')}goTab('pCal')}
+};
+$('rview').onclick=function(){viewMode=true;hideRing();setTimeout(function(){if(viewMode&&events.some(function(e){return !e.ack})){viewMode=false;showRing()}},60000)};
+function goTab(id){var t=document.querySelector('.tab[data-p="'+id+'"]');if(t)t.onclick()}
+// ---------- helpers ----------
+function fmtPh(p){p=String(p);return p.length===10?p.slice(0,3)+'-'+p.slice(3,6)+'-'+p.slice(6):p}
+function tstr(ts){return new Date(ts).toLocaleTimeString('en-CA',{hour:'numeric',minute:'2-digit'})}
+function ago(ts){var m=Math.round((Date.now()-ts)/60000);return m<1?'just now':m<60?m+' min ago':Math.floor(m/60)+' h ago'}
+function dayOf(ts){var d=new Date(ts),t=new Date();var n=Math.round((new Date(t.getFullYear(),t.getMonth(),t.getDate())-new Date(d.getFullYear(),d.getMonth(),d.getDate()))/864e5);return n===0?'Today':n===1?'Yesterday':d.toLocaleDateString('en-CA',{weekday:'long',month:'short',day:'numeric'})}
+function mins(t){var m=String(t||'').match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);if(!m)return 9999;var h=+m[1];if(m[3]){h=h%12;if(/pm/i.test(m[3]))h+=12}return h*60+ +m[2]}
+function inGroup(e,g){return g==='all'||(GROUPS[g].k||[]).indexOf(e.kind)>=0}
+function callBtn(ph){var a=el('a','callb','📞 '+fmtPh(ph));a.href='tel:+1'+ph;return a}
+function renderAll(){renderTabs();if(pane==='pLive')renderLive();if(pane==='pOrd')renderBoard();if(pane==='pCal'&&!adding)renderCal()}
+function renderTabs(){
+  var nl=events.filter(function(e){return !e.ack}).length,no=events.filter(function(e){return ORD.indexOf(e.kind)>=0&&!e.st}).length,
+      nb=bookings.filter(function(b){return b.status==='new'}).length;
+  [['pLive','🔔 Live',nl],['pOrd','🛍 Orders',no],['pCal','📅 Bookings',nb]].forEach(function(x){var t=document.querySelector('.tab[data-p="'+x[0]+'"]');t.textContent=x[1];if(x[2]){var b=el('b',null,x[2]);t.appendChild(b)}});
+}
+// ---------- LIVE ----------
+function renderLive(){
+  var c=$('chips');c.innerHTML='';
+  Object.keys(GROUPS).forEach(function(g){var b=el('button','chip'+(filter===g?' on':''),GROUPS[g].t);
+    var n=events.filter(function(e){return !e.ack&&inGroup(e,g)}).length;if(n)b.appendChild(el('b',null,n));
+    b.onclick=function(){filter=g;renderLive()};c.appendChild(b)});
+  var L=$('list');L.innerHTML='';
+  var list=events.filter(function(e){return inGroup(e,filter)});
+  if(!list.length){L.appendChild(el('div','empty','No alerts yet. New reservations and website orders will ring here.'));return}
+  var lastDay='';
+  list.forEach(function(e){
+    var dn=dayOf(e.ts);if(dn!==lastDay){lastDay=dn;L.appendChild(el('div','day',dn))}
+    L.appendChild(card(e,true));
+  });
+}
+function card(e,live){
+  var k=el('div','card'+(e.ack?'':' new'));
+  var ch=el('div','ch');ch.appendChild(el('div','ct',e.title));var tm=el('div','tm');tm.appendChild(document.createTextNode(tstr(e.ts)));tm.appendChild(document.createElement('br'));tm.appendChild(document.createTextNode(ago(e.ts)));ch.appendChild(tm);k.appendChild(ch);
+  if(e.name||e.ref)k.appendChild(el('div','who',(e.ref?'#'+e.ref+' · ':'')+(e.name||'')));
+  if((e.lines||[]).length)k.appendChild(el('div','ln',e.lines.join('\n')));
+  if(e.total)k.appendChild(el('div','tot',e.total));
+  if(e.warn)k.appendChild(el('div','warn','⚠️ '+e.warn));
+  var a=el('div','acts');
+  if(e.phone)a.appendChild(callBtn(e.phone));
+  var isOrd=ORD.indexOf(e.kind)>=0;
+  if(isOrd&&live){
+    var s=el('div','done',e.st?orderStatus(e):'Waiting to be accepted');s.style.flex='1';s.style.alignSelf='center';a.appendChild(s);
+    var go=el('button','ok',e.st?'Open orders':'Accept →');go.onclick=function(){goTab('pOrd')};a.appendChild(go);
+  }else if(e.bk&&live){
+    var b=bookings.find(function(x){return x.id===e.bk});
+    if(b&&b.status==='new'){
+      var c1=el('button','ok','✓ Confirm');c1.onclick=function(){setBooking(b,'confirmed',e.id)};a.appendChild(c1);
+      var c2=el('button','callb','Decline');c2.onclick=function(){if(confirm('Decline this booking? Call the guest to let them know.'))setBooking(b,'declined',e.id)};a.appendChild(c2);
+    }else{
+      if(b){var st=el('div','done',b.status.toUpperCase()+(b.stBy?' · '+b.stBy:''));st.style.flex='1';st.style.alignSelf='center';a.appendChild(st)}
+      if(!e.ack){var ok=el('button','ok','✓ Got it');ok.onclick=function(){ack([e.id])};a.appendChild(ok)}
+    }
+    var cal=el('button','callb','📅 Calendar');cal.onclick=function(){if(b){selDay=b.date;calMonth=new Date(b.date+'T12:00')}goTab('pCal')};a.appendChild(cal);
+  }else if(!e.ack){var ok2=el('button','ok','✓ Got it');ok2.onclick=function(){ack([e.id])};a.appendChild(ok2)}
+  else{var d=el('div','done','✓ '+e.ack.by+' · '+tstr(e.ack.ts));d.style.flex='1';d.style.alignSelf='center';a.appendChild(d)}
+  k.appendChild(a);return k;
+}
+function orderStatus(e){return {accepted:'✓ Accepted',ready:'🔔 Ready',done:'✔ Completed',rejected:'✕ Rejected'}[e.st]+(e.stBy?' · '+e.stBy:'')}
+// ---------- ORDERS BOARD ----------
+function renderBoard(){
+  var B=$('board');B.innerHTML='';
+  var today=new Date();today.setHours(0,0,0,0);
+  var ords=events.filter(function(e){return ORD.indexOf(e.kind)>=0});
+  var cols=[['New — accept now',function(e){return !e.st}],['Accepted — cooking',function(e){return e.st==='accepted'}],['Ready for pickup',function(e){return e.st==='ready'}],['Done today',function(e){return (e.st==='done'||e.st==='rejected')&&e.stTs>=today.getTime()}]];
+  cols.forEach(function(c,ci){
+    var col=el('div','col');var list=ords.filter(c[1]);col.appendChild(el('h3',null,c[0]+' ('+list.length+')'));
+    if(ci===1)list.sort(function(a,b){return (a.readyAt||0)-(b.readyAt||0)});
+    if(!list.length)col.appendChild(el('div','empty',ci===0?'No new orders':'—'));
+    list.forEach(function(e){
+      var k=el('div','card'+(!e.st?' new':''));
+      var ch=el('div','ch');ch.appendChild(el('div','ct',e.title));ch.appendChild(el('div','tm',tstr(e.ts)+'\n'+ago(e.ts)));k.appendChild(ch);
+      if(e.name||e.ref)k.appendChild(el('div','who',(e.ref?'#'+e.ref+' · ':'')+(e.name||'')));
+      if((e.lines||[]).length)k.appendChild(el('div','ln',e.lines.join('\n')));
+      if(e.total)k.appendChild(el('div','tot',e.total));
+      if(e.warn)k.appendChild(el('div','warn','⚠️ '+e.warn));
+      if(e.st==='accepted'&&e.readyAt){var left=Math.round((e.readyAt-Date.now())/60000);k.appendChild(el('div','cnt'+(left<0?' late':''),left>=0?'Ready in '+left+' min ('+tstr(e.readyAt)+')':'LATE by '+(-left)+' min'))}
+      if(e.st)k.appendChild(el('div','done',orderStatus(e)+' · '+tstr(e.stTs)));
+      var a=el('div','acts');
+      if(!e.st){
+        var m=el('div','mins');[10,15,20,30,45].forEach(function(n){var b=el('button',null,'✓ '+n+' min');b.onclick=function(){setOrder(e,'accepted',n)};m.appendChild(b)});
+        k.appendChild(el('div','sub','Accept — ready in:'));k.appendChild(m);
+        var r=el('button','rej','Reject');r.onclick=function(){if(confirm('Reject this order? Call the guest to let them know.'))setOrder(e,'rejected')};a.appendChild(r);
+      }else if(e.st==='accepted'){var rb=el('button','readyb','🔔 Mark ready');rb.onclick=function(){setOrder(e,'ready')};a.appendChild(rb)}
+      else if(e.st==='ready'){var db=el('button','ok','✔ Picked up / served');db.onclick=function(){setOrder(e,'done')};a.appendChild(db)}
+      if(e.phone)a.appendChild(callBtn(e.phone));
+      k.appendChild(a);col.appendChild(k);
+    });
+    B.appendChild(col);
+  });
+}
+// ---------- CALENDAR ----------
+$('mprev').onclick=function(){calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()-1,1);renderCal()};
+$('mnext').onclick=function(){calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+1,1);renderCal()};
+$('mtoday').onclick=function(){calMonth=new Date();selDay=iso(new Date());renderCal()};
+$('addb').onclick=function(){adding=!adding;renderCal()};
+function activeB(b){return ['declined','cancelled'].indexOf(b.status)<0}
+function renderCal(){
+  var y=calMonth.getFullYear(),m=calMonth.getMonth();
+  $('mtitle').textContent=new Date(y,m,1).toLocaleDateString('en-CA',{month:'long',year:'numeric'});
+  var G=$('mgrid');G.innerHTML='';
+  ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(function(d){G.appendChild(el('div','dow',d))});
+  var first=new Date(y,m,1),start=new Date(y,m,1-first.getDay()),todayS=iso(new Date());
+  for(var i=0;i<42;i++){
+    var d=new Date(start.getFullYear(),start.getMonth(),start.getDate()+i),ds=iso(d);
+    if(i>=35&&d.getMonth()!==m)break;
+    var c=el('button','dc'+(d.getMonth()!==m?' out':'')+(ds===todayS?' today':'')+(ds===selDay?' sel':''));
+    c.appendChild(el('div','dn',d.getDate()));
+    var day=bookings.filter(function(b){return b.date===ds&&activeB(b)});
+    var tables=day.filter(function(b){return b.kind==='reservation'}),evs=day.filter(function(b){return b.kind!=='reservation'});
+    if(tables.length){var g=tables.reduce(function(s,b){return s+(parseInt(b.guests,10)||0)},0);c.appendChild(el('div','bdg',tables.length+' table'+(tables.length>1?'s':'')+(g?' · '+g+' ppl':'')))}
+    evs.forEach(function(b){c.appendChild(el('div','bdg ev',(KLABEL[b.kind]||b.kind)+(b.guests?' · '+b.guests:'')))});
+    var nw=day.filter(function(b){return b.status==='new'}).length;if(nw)c.appendChild(el('div','bdg new',nw+' to confirm'));
+    (function(ds){c.onclick=function(){selDay=ds;renderCal()}})(ds);
+    G.appendChild(c);
+  }
+  renderAgenda();
+}
+function renderAgenda(){
+  var A=$('agl');A.innerHTML='';
+  var F=$('addf');F.innerHTML='';
+  if(adding){
+    var f=el('div','form');
+    f.innerHTML='<select id="fk" class="full"><option value="reservation">Table reservation</option><option value="party">Private room / party</option><option value="catering">Catering</option><option value="corporate">Corporate</option><option value="wedding">Wedding</option></select>'+
+      '<input id="fd" type="date"><input id="ft" type="time" step="900"><input id="fn" placeholder="Guest name"><input id="fp" type="tel" placeholder="Phone"><input id="fg" type="number" min="1" placeholder="Guests"><input id="fx" placeholder="Note (birthday, high chair…)">'+
+      '<button class="addb full" id="fs" style="margin:0">Save booking</button>';
+    F.appendChild(f);$('fd').value=selDay;
+    $('fs').onclick=function(){
+      var t=$('ft').value,tt='';if(t){var h=+t.slice(0,2),mm=t.slice(3);tt=((h%12)||12)+':'+mm+' '+(h<12?'AM':'PM')}
+      var body={op:'add',kind:$('fk').value,date:$('fd').value,time:tt,name:$('fn').value,phone:$('fp').value,guests:$('fg').value,note:$('fx').value,by:DEV};
+      if(!body.date||!body.name){alert('Add at least the date and the guest name');return}
+      $('fs').textContent='Saving…';
+      req('/staff/booking',body).then(function(j){if(j.booking)bookings.push(j.booking);adding=false;selDay=body.date;calMonth=new Date(body.date+'T12:00');renderCal()}).catch(function(e){$('fs').textContent='Save booking';alert(e.message)});
+    };
+  }
+  var dt=new Date(selDay+'T12:00');
+  var day=bookings.filter(function(b){return b.date===selDay}).sort(function(a,b){return mins(a.time)-mins(b.time)});
+  var guests=day.filter(activeB).reduce(function(s,b){return s+(parseInt(b.guests,10)||0)},0);
+  $('agt').textContent=dt.toLocaleDateString('en-CA',{weekday:'long',month:'long',day:'numeric'})+(day.length?' · '+day.filter(activeB).length+' booking(s), '+guests+' guests':'');
+  if(!day.length){A.appendChild(el('div','empty','No bookings this day.'));return}
+  day.forEach(function(b){
+    var k=el('div','ag');var top=el('div','top');
+    top.appendChild(el('div','t',b.time||'—'));top.appendChild(el('div','n',b.name||'Guest'));top.appendChild(el('span','st '+b.status,b.status==='noshow'?'no-show':b.status));k.appendChild(top);
+    k.appendChild(el('div','ln',(KLABEL[b.kind]||b.kind)+(b.guests?' · '+b.guests+' guests':'')+(b.note?'\n'+b.note:'')+'\nFrom '+b.src+(b.stBy?' · '+b.status+' by '+b.stBy:'')));
+    var s=el('div','sbtns');
+    if(b.phone){var a=el('a',null,'📞 '+fmtPh(b.phone));a.href='tel:+1'+b.phone;s.appendChild(a)}
+    function btn(lbl,st,cls){var x=el('button',cls||null,lbl);x.onclick=function(){if((st==='declined'||st==='cancelled')&&!confirm('Mark as '+st+'?'))return;var ev=events.find(function(e){return e.bk===b.id&&!e.ack});setBooking(b,st,ev?ev.id:null)};s.appendChild(x)}
+    if(b.status==='new'){btn('✓ Confirm','confirmed','g');btn('Decline','declined')}
+    else if(b.status==='confirmed'){btn('🪑 Seated','seated','g');btn('No-show','noshow');btn('Cancel','cancelled')}
+    else btn('↺ Back to confirmed','confirmed');
+    k.appendChild(s);A.appendChild(k);
+  });
+}
+setInterval(function(){$('clock').textContent=new Date().toLocaleTimeString('en-CA',{hour:'numeric',minute:'2-digit'})},1000);
+setInterval(function(){if(!$('app').classList.contains('hide')&&pane!=='pCal')renderAll()},30000);
+if(PIN){req('/staff/feed').then(showApp).catch(function(e){if(/PIN/i.test(e.message)){localStorage.removeItem('vs_pin');PIN=''}$('err').textContent=e.message})}
+})();
+</script>
+</body></html>
