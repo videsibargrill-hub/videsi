@@ -28,12 +28,14 @@ export default {
       new Response(JSON.stringify(obj), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
-    if (new URL(req.url).pathname === '/webhook') return webhook(req, env);
+    if (new URL(req.url).pathname === '/webhook') return webhook(req, env, ctx);
+    if (new URL(req.url).pathname === '/alerts-setup') return alertsSetup(env);
     if (req.method !== 'POST') return reply({ error: 'POST only' }, 405);
 
     let body;
-    try { body = await req.json(); } catch { return reply({ error: 'Bad request' }, 400); }
+    try { body = JSON.parse(await req.text()); } catch { return reply({ error: 'Bad request' }, 400); }
     if (body.mode === 'call') return callServer(body, env, ctx, reply);
+    if (body.mode === 'form') return formAlert(body, env, ctx, reply);
 
     const menu = await (await fetch(site + '/menu.json', { cf: { cacheTtl: 300 } })).json();
     const items = Array.isArray(body.items) ? body.items.slice(0, 60) : [];
@@ -155,6 +157,8 @@ export default {
         }
       }
       const pr = await fetch(api + '/print_event', { method: 'POST', headers: auth, body: JSON.stringify({ orderRef: { id: order.id } }) });
+      const kind = tableTitle ? '🍽 TABLE ORDER · ' + tableTitle : body.preorder ? '📅 PRE-ORDER (dine-in) · arriving ' + pickup + ' · party of ' + (parseInt(body.party, 10) || 2) : '🛍 TAKEOUT ORDER · pay in person (' + how + ') · pickup ' + pickup;
+      alert(env, ctx, orderText(kind, ref, name, phone, notes, lineItems, subtotal, tip) + (pr.ok ? '' : '\n⚠️ <b>Kitchen printer did NOT print — check Clover</b>'));
       return reply({ ok: true, orderId: order.id, printed: pr.ok });
     }
 
@@ -186,7 +190,7 @@ export default {
 };
 
 // ---------- Kitchen printing after an approved online payment ----------
-async function webhook(req, env) {
+async function webhook(req, env, ctx) {
   const raw = await req.text();
   const sig = req.headers.get('Clover-Signature') || '';
   const t = (sig.match(/t=(\d+)/) || [])[1];
@@ -204,6 +208,15 @@ async function webhook(req, env) {
   const orderId = pay.order && pay.order.id;
   if (!orderId) return new Response('no order on payment', { status: 202 });
   const pr = await fetch(api + '/print_event', { method: 'POST', headers: auth, body: JSON.stringify({ orderRef: { id: orderId } }) });
+  try {
+    const o = await (await fetch(api + '/orders/' + orderId + '?expand=lineItems', { headers: auth })).json();
+    const lines = {};
+    ((o.lineItems && o.lineItems.elements) || []).forEach((l) => { lines[l.name] = (lines[l.name] || 0) + 1; });
+    const note = ((o.lineItems && o.lineItems.elements && o.lineItems.elements[0] && o.lineItems.elements[0].note) || o.note || '');
+    const txt = '💳 <b>PAID ONLINE ORDER</b> · $' + ((pay.amount || o.total || 0) / 100).toFixed(2) + '\n' + esc(note) + '\n' +
+      Object.entries(lines).map(([n, q]) => q + ' × ' + esc(n)).join('\n') + (pr.ok ? '' : '\n⚠️ <b>Kitchen printer did NOT print — check Clover</b>');
+    alert(env, ctx, txt);
+  } catch (e) {}
   return new Response(pr.ok ? 'printed' : 'print failed ' + pr.status, { status: pr.ok ? 200 : 502 });
 }
 
@@ -255,7 +268,68 @@ async function callServer(body, env, ctx, reply) {
   if (setupId) line.item = { id: setupId };
   await fetch(api + '/orders/' + o.id + '/line_items', { method: 'POST', headers: auth, body: JSON.stringify(line) });
   const pr = await fetch(api + '/print_event', { method: 'POST', headers: auth, body: JSON.stringify({ orderRef: { id: o.id } }) });
+  alert(env, ctx, '🔔 <b>CALL SERVER</b> · ' + esc(tableTitle) + ' · ' + why);
   const cleanup = new Promise((r) => setTimeout(r, 25000)).then(() => fetch(api + '/orders/' + o.id, { method: 'DELETE', headers: auth })).catch(() => {});
   if (ctx && ctx.waitUntil) ctx.waitUntil(cleanup);
   return reply({ ok: true, printed: pr.ok });
+}
+
+// ---------- Instant phone alerts (Telegram group for owner + staff) ----------
+// Secrets in Cloudflare (never in website files):
+//   TELEGRAM_BOT_TOKEN (Secret)  token from @BotFather
+//   TELEGRAM_CHAT_ID             the staff group's chat id (several allowed, comma-separated)
+function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function alert(env, ctx, html) {
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return;
+  const jobs = String(env.TELEGRAM_CHAT_ID).split(',').map((id) => id.trim()).filter(Boolean).map((chat_id) =>
+    fetch('https://api.telegram.org/bot' + env.TELEGRAM_BOT_TOKEN + '/sendMessage', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id, text: html.slice(0, 4000), parse_mode: 'HTML', disable_web_page_preview: true }),
+    }).catch(() => {}));
+  const all = Promise.all(jobs);
+  if (ctx && ctx.waitUntil) ctx.waitUntil(all);
+  return all;
+}
+function orderText(kind, ref, name, phone, notes, lineItems, subtotal, tip) {
+  const food = lineItems.filter((l) => l.note !== 'Tip');
+  return '<b>' + esc(kind) + '</b>\n#' + esc(ref) + ' · ' + esc(name) + ' · <a href="tel:+1' + phone + '">' + phone.replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3') + '</a>' +
+    (notes ? '\n📝 ' + esc(notes) : '') + '\n' + food.map((l) => l.unitQty + ' × ' + esc(l.name)).join('\n') +
+    '\nSubtotal $' + (subtotal / 100).toFixed(2) + (tip ? ' · Tip $' + (tip / 100).toFixed(2) : '') + ' (+HST)';
+}
+// Website forms (reservations, inquiries, catering, parties, feedback) -> alert
+const FORM_ICONS = { reservation: '📅 TABLE RESERVATION', catering: '🍛 CATERING INQUIRY', party: '🎉 PRIVATE ROOM / PARTY', wedding: '💍 WEDDING CATERING', corporate: '💼 CORPORATE MEETING', employee: '🥡 EMPLOYEE MEALS', inquiry: '✉️ WEBSITE INQUIRY', feedback: '💬 WEBSITE FEEDBACK' };
+const seen = new Map();
+async function formAlert(body, env, ctx, reply) {
+  const type = FORM_ICONS[body.form] ? body.form : 'inquiry';
+  const f = body.fields && typeof body.fields === 'object' ? body.fields : {};
+  if (f._honey) return reply({ ok: true });
+  const rows = Object.entries(f).filter(([k, v]) => !k.startsWith('_') && String(v).trim()).slice(0, 20)
+    .map(([k, v]) => '<b>' + esc(String(k).slice(0, 40)) + ':</b> ' + esc(String(v).slice(0, 600)));
+  if (!rows.length) return reply({ ok: true });
+  const key = rows.join('|');
+  const now = Date.now();
+  for (const [k, t] of seen) if (now - t > 600000) seen.delete(k);
+  if (seen.has(key)) return reply({ ok: true }); // same form sent twice within 10 minutes
+  seen.set(key, now);
+  const phone = String(f.Phone || f.phone || '').replace(/\D/g, '').slice(-10);
+  await alert(env, null, '<b>' + FORM_ICONS[type] + '</b>\n' + rows.join('\n') + (phone.length === 10 ? '\n📞 <a href="tel:+1' + phone + '">Call ' + phone.replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3') + '</a>' : ''));
+  return reply({ ok: true });
+}
+
+// Open <worker URL>/alerts-setup in a browser after adding the bot to the staff group:
+// it lists the group's chat id, and once TELEGRAM_CHAT_ID is saved it sends a test alert.
+let lastTest = 0;
+async function alertsSetup(env) {
+  const page = (h) => new Response('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:16px system-ui;padding:20px;max-width:640px">' + h, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+  if (!env.TELEGRAM_BOT_TOKEN) return page('<h2>Step 1 missing</h2><p>Add the secret <b>TELEGRAM_BOT_TOKEN</b> to this worker, deploy, then reload this page.</p>');
+  if (env.TELEGRAM_CHAT_ID) {
+    if (Date.now() - lastTest > 60000) { lastTest = Date.now(); await alert(env, null, '✅ <b>Videsi alerts are connected.</b>\nReservations, website orders, catering and party requests will appear here.'); }
+    return page('<h2>✅ Alerts are on</h2><p>A test message was sent to your staff group. If nobody got it, check that the bot is still in the group and that TELEGRAM_CHAT_ID is right.</p>');
+  }
+  const r = await fetch('https://api.telegram.org/bot' + env.TELEGRAM_BOT_TOKEN + '/getUpdates').then((x) => x.json()).catch(() => ({}));
+  const chats = {};
+  (r.result || []).forEach((u) => { const c = (u.message || u.my_chat_member || u.channel_post || {}).chat; if (c && c.type !== 'private') chats[c.id] = c.title; });
+  const list = Object.entries(chats).map(([id, t]) => '<li><b>' + esc(t) + '</b>: <code style="font-size:18px">' + id + '</code></li>').join('');
+  return page(list ? '<h2>Your group</h2><ul>' + list + '</ul><p>Copy the number (including the minus sign) into the worker variable <b>TELEGRAM_CHAT_ID</b>, deploy, then reload this page to send a test alert.</p>'
+    : '<h2>No group found yet</h2><p>Add the bot to your staff group, send any message in the group (like “hi”), then reload this page.</p>');
 }

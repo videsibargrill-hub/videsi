@@ -15,3 +15,20 @@ and after an approved payment it sends the order to the Clover order (kitchen) p
 6. In `order.html` set `PAY_API='<worker URL>'`.
 
 Never put any token or secret in the website files.
+
+## Instant phone alerts for staff + owner (Telegram)
+
+Every website order (takeout, pre-order, table QR order, paid online order), every "Call server" tap,
+and every website form (table reservation, inquiry, catering, wedding, corporate, employee meals,
+private room, feedback) is posted to one Telegram group on the staff's phones. Email copies still arrive.
+
+1. On a phone, open Telegram → search **@BotFather** → send `/newbot` → name it `Videsi Alerts`,
+   username e.g. `videsi_alerts_bot`. BotFather replies with a token.
+2. Create a Telegram group (e.g. **Videsi Orders**), add the owner, managers, kitchen phone and the bot.
+   Send "hi" in the group.
+3. Cloudflare → Workers & Pages → `videsi-pay` → Edit code → paste the new `worker.js` → Deploy.
+4. Worker → Settings → Variables and Secrets → add **TELEGRAM_BOT_TOKEN** (type *Secret*) = the BotFather token → Deploy.
+5. Open `https://videsi-pay.videsibargrill.workers.dev/alerts-setup` → it shows the group's id (a number starting with `-`).
+6. Add variable **TELEGRAM_CHAT_ID** = that number → Deploy → reload `/alerts-setup` → a test alert arrives in the group.
+
+Never put the bot token in the website files.
