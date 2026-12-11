@@ -132,6 +132,7 @@ main{padding:8px 14px 40px;display:grid;grid-template-columns:repeat(auto-fill,m
   <div class="sp"></div>
   <span class="pill"><span class="dot" id="dot"></span><span id="live">Connecting…</span></span>
   <span class="pill" id="clock"></span>
+  <button class="pill" id="pushb">📲 Alerts when closed: …</button>
   <button class="pill" id="testb">Test alert</button>
   <button class="pill" id="lockb">Lock</button>
  </header>
@@ -191,7 +192,7 @@ function unlock(){
 }
 $('go').onclick=unlock;$('pin').onkeydown=function(e){if(e.key==='Enter')unlock()};
 $('dev').value=DEV;
-$('lockb').onclick=function(){if(!window.confirm('Lock this screen? Alerts stop until someone enters the PIN again.'))return;localStorage.removeItem('vs_pin');location.reload()};
+$('lockb').onclick=function(){if(!window.confirm('Lock this screen? Alerts stop on this device until someone enters the PIN again.'))return;var done=function(){localStorage.removeItem('vs_pin');location.reload()};try{caches.delete('vs-staff')}catch(e){}if(swReg)swReg.pushManager.getSubscription().then(function(s){if(!s)return done();req('/staff/push-unsub',{sub:s.toJSON()}).catch(function(){}).then(function(){return s.unsubscribe()}).then(done,done)});else done()};
 function showApp(j){
   $('lock').classList.add('hide');$('app').classList.remove('hide');$('devname').textContent=DEV;
   apply(j);(j.events||[]).forEach(function(e){seenIds[e.id]=1});renderAll();
@@ -199,7 +200,7 @@ function showApp(j){
 }
 $('startb').onclick=function(){
   try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume()}catch(e){}
-  beep(0.05);$('start').classList.add('hide');keepAwake();started=true;poll();setInterval(poll,5000);
+  beep(0.05);$('start').classList.add('hide');keepAwake();started=true;poll();setInterval(poll,5000);savePin();pushInit().then(function(){if(/OFF/.test($('pushb').textContent))pushOn()});
   try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(function(){})}catch(e){}
 };
 [].forEach.call(document.querySelectorAll('.tab'),function(t){t.onclick=function(){pane=t.dataset.p;[].forEach.call(document.querySelectorAll('.tab'),function(x){x.classList.toggle('on',x===t)});['pLive','pOrd','pCal'].forEach(function(id){$(id).classList.toggle('hide',id!==pane)});renderAll()}});
@@ -414,6 +415,29 @@ function renderAgenda(){
     k.appendChild(s);A.appendChild(k);
   });
 }
+
+// ---------- push alerts (ring when the app is closed) ----------
+var swReg=null;
+function savePin(){try{if(window.caches)caches.open('vs-staff').then(function(c){return c.put('/__pin',new Response(PIN))})}catch(e){}}
+function b64ToBytes(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';var r=atob(s),a=new Uint8Array(r.length);for(var i=0;i<r.length;i++)a[i]=r.charCodeAt(i);return a}
+function pushLabel(t){$('pushb').textContent='📲 Alerts when closed: '+t}
+function pushInit(){
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)){pushLabel('not supported');return Promise.resolve()}
+  return navigator.serviceWorker.register('/staff-sw.js',{scope:'/staff-alerts.html'}).then(function(r){swReg=r;return r.pushManager.getSubscription()})
+   .then(function(sub){if(sub){pushLabel('ON');savePin();return req('/staff/push-sub',{sub:sub.toJSON(),by:DEV}).catch(function(){})}pushLabel(Notification.permission==='denied'?'BLOCKED':'OFF — tap')})
+   .catch(function(){pushLabel('error')});
+}
+function pushOn(){
+  if(!swReg)return pushInit().then(function(){if(swReg)return pushOn()});
+  pushLabel('turning on…');savePin();
+  return Notification.requestPermission().then(function(p){
+    if(p!=='granted'){pushLabel('BLOCKED');alert('Notifications are blocked. Allow them in Chrome: ⋮ → Settings → Site settings → Notifications → videsibarandgrill.com.');throw 0}
+    return req('/staff/vapid');
+  }).then(function(j){return swReg.pushManager.getSubscription().then(function(s){return s||swReg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToBytes(j.key)})})})
+   .then(function(sub){return req('/staff/push-sub',{sub:sub.toJSON(),by:DEV})}).then(function(){pushLabel('ON')})
+   .catch(function(e){if(e)pushLabel('error — tap to retry')});
+}
+$('pushb').onclick=function(){if(/ON$/.test($('pushb').textContent)){if(confirm('Send a test alert to all devices with alerts on?'))$('testb').onclick();return}pushOn()};
 setInterval(function(){$('clock').textContent=new Date().toLocaleTimeString('en-CA',{hour:'numeric',minute:'2-digit'})},1000);
 setInterval(function(){if(!$('app').classList.contains('hide')&&pane!=='pCal')renderAll()},30000);
 if(PIN){req('/staff/feed').then(showApp).catch(function(e){if(/PIN/i.test(e.message)){localStorage.removeItem('vs_pin');PIN=''}$('err').textContent=e.message})}

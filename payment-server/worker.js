@@ -364,7 +364,7 @@ async function notify(env, ctx, ev) {
     (ph ? '\n📞 <a href="tel:+1' + ph + '">' + ph.replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3') + '</a>' : '') +
     (ev.lines.length ? '\n' + ev.lines.map(esc).join('\n') : '') + (ev.total ? '\n' + esc(ev.total) : '') + (ev.warn ? '\n⚠️ <b>' + esc(ev.warn) + '</b>' : '');
   const jobs = [alert(env, null, html) || Promise.resolve()];
-  if (env.ALERTS) jobs.push(feedPush(env, ev).catch(() => {}));
+  if (env.ALERTS) jobs.push(feedPush(env, ev).then(() => pushAll(env)).catch(() => {}));
   const all = Promise.all(jobs);
   if (ctx && ctx.waitUntil) ctx.waitUntil(all); else await all;
 }
@@ -386,6 +386,7 @@ async function staffApi(req, env, reply) {
     return reply({ error: 'Wrong PIN.' }, 401);
   }
   const path = new URL(req.url).pathname;
+  if (path === '/staff/vapid') return reply({ key: (await vapidKeys(env)).pub });
   if (path === '/staff/feed') return reply({ ok: true, now: Date.now(), events: await feedGet(env), bookings: await bookingsGet(env) });
   if (req.method !== 'POST') return reply({ error: 'POST only' }, 405);
   let b = {}; try { b = JSON.parse(await req.text()); } catch {}
@@ -398,6 +399,19 @@ async function staffApi(req, env, reply) {
     return reply({ ok: true, acked: n });
   }
   const by = String(b.by || 'Staff').slice(0, 30);
+  if (path === '/staff/push-sub') {
+    const sub = b.sub || {};
+    if (!/^https:\/\//.test(String(sub.endpoint || ''))) return reply({ error: 'Bad subscription' }, 400);
+    const subs = ((await env.ALERTS.get('subs', 'json')) || []).filter((x) => x.endpoint !== sub.endpoint);
+    subs.push({ endpoint: String(sub.endpoint).slice(0, 800), dev: by, ts: Date.now() });
+    await env.ALERTS.put('subs', JSON.stringify(subs.slice(-50)));
+    return reply({ ok: true, devices: subs.length });
+  }
+  if (path === '/staff/push-unsub') {
+    const subs = ((await env.ALERTS.get('subs', 'json')) || []).filter((x) => x.endpoint !== String((b.sub || {}).endpoint || b.endpoint || ''));
+    await env.ALERTS.put('subs', JSON.stringify(subs));
+    return reply({ ok: true });
+  }
   if (path === '/staff/order') {
     const ST = ['accepted', 'ready', 'done', 'rejected'];
     if (!ST.includes(b.st)) return reply({ error: 'Bad status' }, 400);
@@ -452,4 +466,38 @@ async function bookingsSave(env, fn) {
   list.sort((a, b) => (a.date + a.time < b.date + b.time ? -1 : 1));
   await env.ALERTS.put('bookings', JSON.stringify(list.slice(-2000)));
   return list;
+}
+
+// ---------- Push alerts (phones / tablet ring even when the app is closed) ----------
+// Keys are created automatically on first use and kept in the ALERTS storage. Pushes carry no data:
+// the device's app fetches the newest alert with its staff PIN and shows it.
+const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function vapidKeys(env) {
+  let k = await env.ALERTS.get('vapid', 'json');
+  if (!k) {
+    const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+    k = { pub: b64u(await crypto.subtle.exportKey('raw', kp.publicKey)), jwk: await crypto.subtle.exportKey('jwk', kp.privateKey) };
+    await env.ALERTS.put('vapid', JSON.stringify(k));
+  }
+  return k;
+}
+async function vapidAuth(env, endpoint) {
+  const k = await vapidKeys(env);
+  const enc = (o) => b64u(new TextEncoder().encode(JSON.stringify(o)));
+  const unsigned = enc({ typ: 'JWT', alg: 'ES256' }) + '.' + enc({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'mailto:videsibargrill@gmail.com' });
+  const key = await crypto.subtle.importKey('jwk', k.jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(unsigned));
+  return 'vapid t=' + unsigned + '.' + b64u(sig) + ', k=' + k.pub;
+}
+async function pushAll(env) {
+  const subs = (await env.ALERTS.get('subs', 'json')) || [];
+  if (!subs.length) return;
+  const dead = [];
+  await Promise.all(subs.map(async (s) => {
+    try {
+      const r = await fetch(s.endpoint, { method: 'POST', headers: { Authorization: await vapidAuth(env, s.endpoint), TTL: '600', Urgency: 'high', 'Content-Length': '0' } });
+      if (r.status === 404 || r.status === 410) dead.push(s.endpoint);
+    } catch (e) {}
+  }));
+  if (dead.length) await env.ALERTS.put('subs', JSON.stringify(subs.filter((s) => !dead.includes(s.endpoint))));
 }
