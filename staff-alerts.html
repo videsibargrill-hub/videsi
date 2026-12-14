@@ -278,6 +278,7 @@ var SIGN='\n\nVidesi Bar & Grill\n146 King St W, Kitchener · 548-889-8190\nvide
 function bookingMsg(b,st){
   var when=niceDate(b.date)+(b.time?' at '+b.time:'')+(b.guests?' · '+b.guests+' guests':'');
   if(st==='confirmed')return {sub:'Your table at Videsi is confirmed',txt:'Hi '+first(b.name)+', your table at Videsi Bar & Grill is confirmed ✅\n'+when+
+    (/CELEBRATION/.test(b.note||'')?'\n\nYour complimentary Videsi Celebration is booked too: a small cake with a sparkling candle and music for your special moment. We\u2019ll keep it a surprise!':'')+
     '\n\nWe hold this table just for you and turn away walk-in guests to keep it free. So please cancel only if you really have to, and as early as you can. Last-minute cancellations should be for emergencies only.'+
     (b.tok?'\n\nNeed to cancel? Use this link:\nhttps://videsibarandgrill.com/cancel.html?id='+b.id+'&t='+b.tok:'')+
     '\n\nTo change your date, time or party size, call 548-889-8190. See you soon!'+SIGN};

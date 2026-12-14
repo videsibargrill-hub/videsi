@@ -336,7 +336,7 @@ async function formAlert(body, env, ctx, reply) {
       id: 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: type, date,
       time: String(f.Time || f['Start time'] || f['Delivery time'] || '').slice(0, 20), guests: String(f.Guests || f.Meals || '').slice(0, 10),
       name: String(f.Name || '').slice(0, 60), phone: phone.length === 10 ? phone : '', email: String(f.email || f.Email || '').slice(0, 120),
-      note: [f.Occasion, f['Inquiry type'], f['Meeting type'], f.Company, f.Frequency, f.Requests, f.Message].filter((x) => x && String(x).trim() && x !== 'Just dining').join(' · ').slice(0, 600),
+      note: [f.Celebration ? '🎂 CELEBRATION (free cake, sparkling candle, music)' + (f.Celebrating ? ': ' + f.Celebrating : '') : '', f.Occasion, f['Inquiry type'], f['Meeting type'], f.Company, f.Frequency, f.Requests, f.Message].filter((x) => x && String(x).trim() && x !== 'Just dining').join(' · ').slice(0, 600),
       status: 'new', src: 'website', ts: Date.now(), tok: newTok(),
     };
     await bookingsSave(env, (b) => b.concat([bk]));
