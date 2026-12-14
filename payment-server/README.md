@@ -59,3 +59,8 @@ The header button shows "Alerts when closed: ON". Tapping **Lock** turns alerts 
 `videsi-pay` → Settings → **Triggers → Cron Triggers → Add** → `* * * * *` (every minute) → Save.
 If nobody taps "Got it" within 5 minutes, every logged-in phone/tablet gets "⏰ NOBODY ANSWERED" again
 (up to 3 times: at 5, 10 and 15 minutes).
+
+### Guests can cancel online
+Every confirmation email has a private "cancel" link (`cancel.html?id=…&t=…`). When a guest uses it, the booking
+turns **Cancelled** on the tablet, the tablet rings with "❌ GUEST CANCELLED RESERVATION", and the guest gets a
+cancellation email. Needs the current `worker.js` deployed (no new settings).

@@ -33,6 +33,7 @@ export default {
     if (new URL(req.url).pathname === '/webhook') return webhook(req, env, ctx);
     if (new URL(req.url).pathname === '/alerts-setup') return alertsSetup(env);
     if (new URL(req.url).pathname.startsWith('/staff/')) return staffApi(req, env, reply);
+    if (new URL(req.url).pathname.startsWith('/guest/')) return guestApi(req, env, ctx, reply);
     if (req.method !== 'POST') return reply({ error: 'POST only' }, 405);
 
     let body;
@@ -336,7 +337,7 @@ async function formAlert(body, env, ctx, reply) {
       time: String(f.Time || f['Start time'] || f['Delivery time'] || '').slice(0, 20), guests: String(f.Guests || f.Meals || '').slice(0, 10),
       name: String(f.Name || '').slice(0, 60), phone: phone.length === 10 ? phone : '', email: String(f.email || f.Email || '').slice(0, 120),
       note: [f.Occasion, f['Inquiry type'], f['Meeting type'], f.Company, f.Frequency, f.Requests, f.Message].filter((x) => x && String(x).trim() && x !== 'Just dining').join(' · ').slice(0, 600),
-      status: 'new', src: 'website', ts: Date.now(),
+      status: 'new', src: 'website', ts: Date.now(), tok: newTok(),
     };
     await bookingsSave(env, (b) => b.concat([bk]));
   }
@@ -441,12 +442,13 @@ async function staffApi(req, env, reply) {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(String(b.date || ''))) return list;
         out = { id: 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: ['reservation', 'party', 'catering', 'wedding', 'corporate', 'employee'].includes(b.kind) ? b.kind : 'reservation',
           date: b.date, time: String(b.time || '').slice(0, 20), guests: String(b.guests || '').slice(0, 10), name: String(b.name || '').slice(0, 60),
-          phone: String(b.phone || '').replace(/\D/g, '').slice(-10), email: /^\S+@\S+\.\S+$/.test(String(b.email || '')) ? String(b.email).slice(0, 120) : '', note: String(b.note || '').slice(0, 600), status: 'confirmed', src: 'staff · ' + by, ts: Date.now() };
+          phone: String(b.phone || '').replace(/\D/g, '').slice(-10), email: /^\S+@\S+\.\S+$/.test(String(b.email || '')) ? String(b.email).slice(0, 120) : '', note: String(b.note || '').slice(0, 600), status: 'confirmed', src: 'staff · ' + by, ts: Date.now(), tok: newTok() };
         return list.concat([out]);
       }
       const x = list.find((y) => y.id === b.id);
       if (!x) return list;
       if (op === 'delete') return list.filter((y) => y.id !== b.id);
+      if (!x.tok) x.tok = newTok();
       if (op === 'status' && ['new', 'confirmed', 'declined', 'seated', 'noshow', 'cancelled'].includes(b.status)) { x.status = b.status; x.stBy = by; x.stTs = Date.now(); }
       if (b.notified) x.notified = (x.notified || []).concat([String(b.notified).slice(0, 40)]);
       if (op === 'edit') ['date', 'time', 'guests', 'name', 'note', 'email', 'phone'].forEach((k) => { if (b[k] != null) x[k] = String(b[k]).slice(0, k === 'note' ? 600 : k === 'email' ? 120 : 60); });
@@ -465,6 +467,38 @@ async function staffApi(req, env, reply) {
     return reply({ ok: true });
   }
   return reply({ error: 'Not found' }, 404);
+}
+
+// ---------- Guest self-cancel (link in the confirmation email -> videsibarandgrill.com/cancel.html) ----------
+// Each booking has a secret random token; only someone with the email link can see or cancel that one booking.
+function newTok() { const a = new Uint8Array(12); crypto.getRandomValues(a); return Array.from(a, (x) => x.toString(16).padStart(2, '0')).join(''); }
+function torontoToday() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date()); }
+async function guestApi(req, env, ctx, reply) {
+  if (!env.ALERTS) return reply({ error: 'Online cancelling is not available right now. Please call 548-889-8190.' }, 503);
+  const url = new URL(req.url);
+  const path = url.pathname;
+  let id = url.searchParams.get('id') || '', t = url.searchParams.get('t') || '';
+  if (req.method === 'POST') { try { const b = JSON.parse(await req.text()); id = String(b.id || ''); t = String(b.t || ''); } catch {} }
+  const ip = req.headers.get('CF-Connecting-IP') || 'x';
+  const fails = parseInt(await env.ALERTS.get('guestfail:' + ip)) || 0;
+  if (fails >= 20) return reply({ error: 'Too many tries. Please call 548-889-8190.' }, 429);
+  const x = (await bookingsGet(env)).find((y) => y.id === id);
+  if (!x || !x.tok || !t || x.tok !== t) {
+    await env.ALERTS.put('guestfail:' + ip, String(fails + 1), { expirationTtl: 3600 });
+    return reply({ error: 'This cancel link is not valid or has expired. Please call 548-889-8190.' }, 404);
+  }
+  const pub = (y) => ({ name: String(y.name || '').split(/\s+/)[0], date: y.date, time: y.time, guests: y.guests, status: y.status, email: y.email || '' });
+  if (path === '/guest/booking') return reply({ ok: true, booking: pub(x), past: x.date < torontoToday() });
+  if (path !== '/guest/cancel' || req.method !== 'POST') return reply({ error: 'Not found' }, 404);
+  if (x.status === 'cancelled' || x.status === 'declined') return reply({ ok: true, already: true, booking: pub(x) });
+  if (x.status === 'seated' || x.status === 'noshow' || x.date < torontoToday())
+    return reply({ error: 'This reservation can no longer be cancelled online. Please call 548-889-8190.' }, 409);
+  let out = x;
+  await bookingsSave(env, (list) => { const y = list.find((z) => z.id === id); if (y) { y.status = 'cancelled'; y.stBy = 'Guest (online)'; y.stTs = Date.now(); out = y; } return list; });
+  const when = out.date + (out.time ? ' at ' + out.time : '') + (out.guests ? ' · ' + out.guests + ' guests' : '');
+  await notify(env, ctx, { kind: out.kind || 'reservation', title: '❌ GUEST CANCELLED RESERVATION', name: out.name, phone: out.phone,
+    lines: [when, 'Cancelled online by the guest — the table is free again.'], bk: out.id });
+  return reply({ ok: true, booking: pub(out) });
 }
 
 // Bookings calendar (reservations, private room, catering, corporate) — kept 90 days after the date

@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Cancel Reservation | Videsi Bar &amp; Grill</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --gold:#cfba7b; --gold2:#e8d9a4; --gold3:#a8924f; }
+  body { font-family:"Lato",system-ui,sans-serif; color:#f3ead2; min-height:100vh; padding:28px 14px;
+    background: linear-gradient(180deg,#16402a 0%,#0e3020 100%); display:flex; justify-content:center; align-items:flex-start; }
+  .card { width:100%; max-width:480px; background:#133a25; border:1px solid var(--gold); border-radius:20px; padding:26px 22px; box-shadow:0 20px 50px rgba(0,0,0,.4); }
+  .logo { display:block; width:72px; margin:0 auto 10px; }
+  h1 { font-family:"Cinzel",serif; color:var(--gold2); font-size:22px; letter-spacing:2px; text-align:center; }
+  .sub { text-align:center; font-size:14px; color:#b9b493; margin:6px 0 20px; }
+  .bk { border:1px solid rgba(207,186,123,.45); border-radius:14px; padding:16px; margin-bottom:16px; background:rgba(8,35,22,.6); line-height:1.8; font-size:16px; }
+  .bk b { color:var(--gold2); }
+  .policy { border-left:3px solid var(--gold); padding:12px 14px; margin-bottom:20px; background:rgba(207,186,123,.08); border-radius:0 12px 12px 0; font-size:14.5px; line-height:1.7; }
+  .policy b { color:var(--gold2); }
+  .btn { display:block; width:100%; padding:15px; border:none; border-radius:40px; margin-bottom:10px; cursor:pointer; text-align:center; text-decoration:none;
+    font-family:"Cinzel",serif; font-weight:700; font-size:15px; letter-spacing:1px; }
+  .btn.red { background:#7a2b25; color:#fff; }
+  .btn.gold { background:linear-gradient(180deg,var(--gold2),var(--gold) 50%,var(--gold3)); color:#10331f; }
+  .btn:disabled { opacity:.55; }
+  .msg { text-align:center; padding:10px 4px; line-height:1.7; font-size:15.5px; }
+  .msg .icon { font-size:56px; line-height:1.2; }
+  .msg a, .note a { color:var(--gold2); }
+  .note { font-size:13px; color:#b9b493; text-align:center; margin-top:14px; line-height:1.6; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<div class="card">
+  <img class="logo" src="/email/videsi-logo.png" alt="Videsi Bar &amp; Grill">
+  <h1>Your Reservation</h1>
+  <p class="sub">Videsi Bar &amp; Grill · 146 King St W, Kitchener</p>
+
+  <div id="loading" class="msg">Loading your reservation…</div>
+
+  <div id="view" class="hidden">
+    <div class="bk" id="details"></div>
+    <div class="policy">
+      We hold this table <b>just for you</b> and turn away walk-in guests to keep it free.
+      Please cancel only if you really have to, and as early as you can.
+      <b>Last-minute cancellations should be for emergencies only.</b>
+    </div>
+    <button class="btn red" id="cancelBtn">Yes, cancel my reservation</button>
+    <a class="btn gold" href="/">Keep my reservation</a>
+    <p class="note">Want a different date, time or party size? Call <a href="tel:+15488898190">548-889-8190</a>.</p>
+  </div>
+
+  <div id="done" class="msg hidden">
+    <div class="icon">✔</div>
+    <p><b>Your reservation is cancelled.</b></p>
+    <p id="doneText">We've let the restaurant know. We hope to see you another time!</p>
+    <p class="note"><a href="/#reserve">Book a new table</a> · <a href="tel:+15488898190">548-889-8190</a></p>
+  </div>
+
+  <div id="err" class="msg hidden"></div>
+</div>
+
+<script>
+(function () {
+  var API = 'https://videsi-pay.videsibargrill.workers.dev';
+  var $ = function (id) { return document.getElementById(id); };
+  var q = new URLSearchParams(location.search), id = q.get('id') || '', t = q.get('t') || '';
+  var bk = null;
+
+  function show(which) { ['loading', 'view', 'done', 'err'].forEach(function (x) { $(x).classList.toggle('hidden', x !== which); }); }
+  function fail(text) { $('err').innerHTML = '<div class="icon">⚠️</div>'; var p = document.createElement('p'); p.textContent = text; $('err').appendChild(p);
+    var n = document.createElement('p'); n.className = 'note'; n.innerHTML = 'Questions? Call <a href="tel:+15488898190">548-889-8190</a>.'; $('err').appendChild(n); show('err'); }
+  function niceDate(d) { try { return new Date(d + 'T12:00').toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }); } catch (e) { return d; } }
+  function when(b) { return niceDate(b.date) + (b.time ? ' at ' + b.time : '') + (b.guests ? ' · ' + b.guests + ' guests' : ''); }
+  function line(label, value) { var d = document.createElement('div'); var s = document.createElement('b'); s.textContent = label + ': '; d.appendChild(s); d.appendChild(document.createTextNode(value)); return d; }
+
+  // Email the guest a copy (same FormSubmit inbox the website and staff app use)
+  function emailGuest(b) {
+    if (!b.email) return Promise.resolve();
+    var txt = 'Hi ' + (b.name || 'there') + ', your reservation at Videsi Bar & Grill for ' + when(b) + ' has been cancelled.\n\n' +
+      'We hope to see you another time. Book again at videsibarandgrill.com or call 548-889-8190.\n\nVidesi Bar & Grill\n146 King St W, Kitchener · 548-889-8190\nvidesibarandgrill.com';
+    return fetch('https://formsubmit.co/ajax/videsibargrill@gmail.com', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ _subject: '✔ Sent to guest: Your Videsi reservation is cancelled — ' + (b.name || 'Guest'), _template: 'table', _captcha: 'false', _autoresponse: txt,
+        name: b.name || 'Guest', email: b.email, Message: txt, 'Sent by': 'Guest (online cancel)' }) }).catch(function () {});
+  }
+
+  if (!id || !t) { fail('This cancel link is incomplete. Please use the link from your confirmation email, or call us.'); return; }
+
+  fetch(API + '/guest/booking?id=' + encodeURIComponent(id) + '&t=' + encodeURIComponent(t))
+    .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong.'); return j; }); })
+    .then(function (j) {
+      bk = j.booking;
+      if (bk.status === 'cancelled' || bk.status === 'declined') { $('doneText').textContent = 'This reservation (' + when(bk) + ') is already cancelled.'; show('done'); return; }
+      if (j.past || bk.status === 'seated' || bk.status === 'noshow') { fail('This reservation can no longer be cancelled online.'); return; }
+      var d = $('details'); d.innerHTML = '';
+      d.appendChild(line('Name', bk.name));
+      d.appendChild(line('Date', niceDate(bk.date)));
+      if (bk.time) d.appendChild(line('Time', bk.time));
+      if (bk.guests) d.appendChild(line('Guests', bk.guests));
+      show('view');
+    })
+    .catch(function (e) { fail(e.message || 'Could not load your reservation.'); });
+
+  $('cancelBtn').onclick = function () {
+    var btn = this;
+    btn.disabled = true; btn.textContent = 'Cancelling…';
+    fetch(API + '/guest/cancel', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ id: id, t: t }) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong.'); return j; }); })
+      .then(function (j) {
+        var b = j.booking || bk;
+        $('doneText').textContent = 'We\'ve let the restaurant know' + (b.email ? ' and emailed you a copy' : '') + '. We hope to see you another time!';
+        show('done');
+        if (!j.already) emailGuest(b);
+      })
+      .catch(function (e) { btn.disabled = false; btn.textContent = 'Yes, cancel my reservation'; fail(e.message || 'Could not cancel. Please call us.'); });
+  };
+})();
+</script>
+</body>
+</html>

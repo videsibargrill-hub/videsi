@@ -264,8 +264,8 @@ function setOrder(e,st,mins){
 function setBooking(b,status,ackId){
   b.status=status;b.stBy=DEV;renderAll();
   if(ackId)ack([ackId]);
-  req('/staff/booking',{op:'status',id:b.id,status:status,by:DEV,ackId:ackId}).catch(function(err){alert('Not saved: '+err.message)});
-  if(b.kind==='reservation')tellGuest(b,bookingMsg(b,status),status,function(k){req('/staff/booking',{op:'status',id:b.id,status:status,by:DEV,notified:k}).catch(function(){})});
+  var saved=req('/staff/booking',{op:'status',id:b.id,status:status,by:DEV,ackId:ackId}).then(function(j){if(j&&j.booking&&j.booking.tok)b.tok=j.booking.tok},function(err){alert('Not saved: '+err.message)});
+  if(b.kind==='reservation')saved.then(function(){tellGuest(b,bookingMsg(b,status),status,function(k){req('/staff/booking',{op:'status',id:b.id,status:status,by:DEV,notified:k}).catch(function(){})})});
   else if(status==='confirmed'&&b.phone)toast('Event confirmed — call '+first(b.name)+' to finalize menu & deposit',null,null);
 }
 // ---------- tell the customer (email automatically, text in one tap) ----------
@@ -277,7 +277,10 @@ function niceDate(d){try{return new Date(d+'T12:00').toLocaleDateString('en-CA',
 var SIGN='\n\nVidesi Bar & Grill\n146 King St W, Kitchener · 548-889-8190\nvidesibarandgrill.com';
 function bookingMsg(b,st){
   var when=niceDate(b.date)+(b.time?' at '+b.time:'')+(b.guests?' · '+b.guests+' guests':'');
-  if(st==='confirmed')return {sub:'Your table at Videsi is confirmed',txt:'Hi '+first(b.name)+', your table at Videsi Bar & Grill is confirmed ✅\n'+when+'\n\nNeed to change or cancel? Just call 548-889-8190. See you soon!'+SIGN};
+  if(st==='confirmed')return {sub:'Your table at Videsi is confirmed',txt:'Hi '+first(b.name)+', your table at Videsi Bar & Grill is confirmed ✅\n'+when+
+    '\n\nWe hold this table just for you and turn away walk-in guests to keep it free. So please cancel only if you really have to, and as early as you can. Last-minute cancellations should be for emergencies only.'+
+    (b.tok?'\n\nNeed to cancel? Use this link:\nhttps://videsibarandgrill.com/cancel.html?id='+b.id+'&t='+b.tok:'')+
+    '\n\nTo change your date, time or party size, call 548-889-8190. See you soon!'+SIGN};
   if(st==='declined')return {sub:'About your Videsi reservation',txt:'Hi '+first(b.name)+', thank you for choosing Videsi. Unfortunately we can’t take a table for '+when+'.\nPlease call 548-889-8190 and we’ll find you another time.'+SIGN};
   if(st==='cancelled')return {sub:'Your Videsi reservation is cancelled',txt:'Hi '+first(b.name)+', your reservation for '+when+' has been cancelled. We hope to see you another time — call 548-889-8190 to rebook.'+SIGN};
 }
