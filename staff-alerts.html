@@ -274,6 +274,7 @@ var FORM_TO=null;
 function formTo(){if(FORM_TO)return Promise.resolve(FORM_TO);return fetch('/').then(function(r){return r.text()}).then(function(t){var m=t.match(/formsubmit\.co\/(?:ajax\/)?([^"'\s<>]+)/);if(!m)throw 0;FORM_TO=m[1];return FORM_TO})}
 function first(n){return String(n||'there').trim().split(/\s+/)[0]}
 function niceDate(d){try{return new Date(d+'T12:00').toLocaleDateString('en-CA',{weekday:'long',month:'long',day:'numeric'})}catch(e){return d}}
+var FB='\n\nAfter your meal, we\u2019d love your feedback (it takes 30 seconds):\nhttps://videsibarandgrill.com/feedback.html';
 var SIGN='\n\nVidesi Bar & Grill\n146 King St W, Kitchener · 548-889-8190\nvidesibarandgrill.com';
 function bookingMsg(b,st){
   var when=niceDate(b.date)+(b.time?' at '+b.time:'')+(b.guests?' · '+b.guests+' guests':'');
@@ -282,14 +283,14 @@ function bookingMsg(b,st){
     '\n\nWe hold this table just for you and turn away walk-in guests to keep it free. So please cancel only if you really have to, and as early as you can. Last-minute cancellations should be for emergencies only.'+
     (b.tok?'\n\nNeed to cancel? Use this link:\nhttps://videsibarandgrill.com/cancel.html?id='+b.id+'&t='+b.tok:'')+
     '\n\nTo change your date, time or party size, call 548-889-8190. See you soon!'+
-    '\n\nAfter your meal, we\u2019d love your feedback (it takes 30 seconds):\nhttps://videsibarandgrill.com/feedback.html'+SIGN};
+    FB+SIGN};
   if(st==='declined')return {sub:'About your Videsi reservation',txt:'Hi '+first(b.name)+', thank you for choosing Videsi. Unfortunately we can’t take a table for '+when+'.\nPlease call 548-889-8190 and we’ll find you another time.'+SIGN};
   if(st==='cancelled')return {sub:'Your Videsi reservation is cancelled',txt:'Hi '+first(b.name)+', your reservation for '+when+' has been cancelled. We hope to see you another time — call 548-889-8190 to rebook.'+SIGN};
 }
 function orderMsg(e,st){
   var who=first(e.name),ref=e.ref?' #'+e.ref:'';
-  if(st==='accepted')return {sub:'Videsi received your order'+ref,txt:'Hi '+who+', Videsi has accepted your order'+ref+' ✅\nIt will be ready at about '+tstr(e.readyAt)+'.\n\nPickup: 146 King St W, Kitchener. Questions? Call 548-889-8190.'+SIGN};
-  if(st==='ready')return {sub:'Your Videsi order is ready'+ref,txt:'Hi '+who+', your order'+ref+' is ready 🔔 Come pick it up at 146 King St W, Kitchener.'+SIGN};
+  if(st==='accepted')return {sub:'Videsi received your order'+ref,txt:'Hi '+who+', Videsi has accepted your order'+ref+' ✅\nIt will be ready at about '+tstr(e.readyAt)+'.\n\nPickup: 146 King St W, Kitchener. Questions? Call 548-889-8190.'+FB+SIGN};
+  if(st==='ready')return {sub:'Your Videsi order is ready'+ref,txt:'Hi '+who+', your order'+ref+' is ready 🔔 Come pick it up at 146 King St W, Kitchener.'+FB+SIGN};
   if(st==='rejected')return {sub:'About your Videsi order'+ref,txt:'Hi '+who+', sorry — we can’t make your order'+ref+' right now. Please call 548-889-8190 and we’ll help you.'+SIGN};
 }
 function smsHref(ph,txt){return 'sms:+1'+ph+(/iPhone|iPad|Macintosh/.test(navigator.userAgent)?'&':'?')+'body='+encodeURIComponent(txt)}
