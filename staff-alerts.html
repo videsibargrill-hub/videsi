@@ -289,8 +289,9 @@ function bookingMsg(b,st){
 }
 function orderMsg(e,st){
   var who=first(e.name),ref=e.ref?' #'+e.ref:'';
-  if(st==='accepted')return {sub:'Videsi received your order'+ref,txt:'Hi '+who+', Videsi has accepted your order'+ref+' ✅\nIt will be ready at about '+tstr(e.readyAt)+'.\n\nPickup: 146 King St W, Kitchener. Questions? Call 548-889-8190.'+FB+SIGN};
-  if(st==='ready')return {sub:'Your Videsi order is ready'+ref,txt:'Hi '+who+', your order'+ref+' is ready 🔔 Come pick it up at 146 King St W, Kitchener.'+FB+SIGN};
+  if(st==='accepted')return {sub:'Videsi received your order'+ref,txt:'Hi '+who+', Videsi has accepted your order'+ref+' ✅\nIt will be ready at about '+tstr(e.readyAt)+'.\n\nPickup: 146 King St W, Kitchener. Questions? Call 548-889-8190.'+SIGN};
+  if(st==='ready')return {sub:'Your Videsi order is ready'+ref,txt:'Hi '+who+', your order'+ref+' is ready 🔔 Come pick it up at 146 King St W, Kitchener.'+SIGN};
+  if(st==='done')return {sub:'Thanks for ordering from Videsi'+ref,txt:'Hi '+who+', thank you for picking up your order'+ref+' from Videsi. We hope you enjoy every bite!\n\nHow was your food? Tell us in 30 seconds:\nhttps://videsibarandgrill.com/feedback.html\n\nYour feedback helps our small family kitchen get better every day.'+SIGN};
   if(st==='rejected')return {sub:'About your Videsi order'+ref,txt:'Hi '+who+', sorry — we can’t make your order'+ref+' right now. Please call 548-889-8190 and we’ll help you.'+SIGN};
 }
 function smsHref(ph,txt){return 'sms:+1'+ph+(/iPhone|iPad|Macintosh/.test(navigator.userAgent)?'&':'?')+'body='+encodeURIComponent(txt)}
