@@ -282,8 +282,8 @@ function bookingMsg(b,st){
     (/CELEBRATION/.test(b.note||'')?'\n\nYour complimentary Videsi Celebration is booked too: a small cake with a sparkling candle and music for your special moment. We\u2019ll keep it a surprise!':'')+
     '\n\nWe hold this table just for you and turn away walk-in guests to keep it free. So please cancel only if you really have to, and as early as you can. Last-minute cancellations should be for emergencies only.'+
     (b.tok?'\n\nNeed to cancel? Use this link:\nhttps://videsibarandgrill.com/cancel.html?id='+b.id+'&t='+b.tok:'')+
-    '\n\nTo change your date, time or party size, call 548-889-8190. See you soon!'+
-    FB+SIGN};
+    '\n\nTo change your date, time or party size, call 548-889-8190. See you soon!'+SIGN};
+  if(st==='feedback')return {sub:'Thank you for dining at Videsi',txt:'Hi '+first(b.name)+', thank you for dining with us at Videsi Bar & Grill today. We hope you loved every bite!\n\nHow was your visit? Tell us in 30 seconds:\nhttps://videsibarandgrill.com/feedback.html\n\nYour feedback helps our small family kitchen get better every day. Hope to see you again soon!'+SIGN};
   if(st==='declined')return {sub:'About your Videsi reservation',txt:'Hi '+first(b.name)+', thank you for choosing Videsi. Unfortunately we can’t take a table for '+when+'.\nPlease call 548-889-8190 and we’ll find you another time.'+SIGN};
   if(st==='cancelled')return {sub:'Your Videsi reservation is cancelled',txt:'Hi '+first(b.name)+', your reservation for '+when+' has been cancelled. We hope to see you another time — call 548-889-8190 to rebook.'+SIGN};
 }
@@ -507,7 +507,7 @@ function renderAgenda(){
     function btn(lbl,st,cls){var x=el('button',cls||null,lbl);x.onclick=function(){if((st==='declined'||st==='cancelled')&&!confirm('Mark as '+st+'?'))return;var ev=events.find(function(e){return e.bk===b.id&&!e.ack});setBooking(b,st,ev?ev.id:null)};s.appendChild(x)}
     if(b.status==='new'){btn('✓ Confirm','confirmed','g');btn('Decline','declined')}
     else if(b.status==='confirmed'){btn('🪑 Seated','seated','g');btn('No-show','noshow');btn('Cancel','cancelled')}
-    else btn('↺ Back to confirmed','confirmed');
+    else{if(b.status==='seated'&&b.kind==='reservation'){var fbs=(b.notified||[]).indexOf('feedback')>=0;var fx=el('button',fbs?null:'g',fbs?'✓ Feedback sent':'✔ Finished · send feedback');if(!fbs)fx.onclick=function(){sendFeedback(b)};s.appendChild(fx)}btn('↺ Back to confirmed','confirmed')}
     k.appendChild(s);A.appendChild(k);
   });
 }
@@ -534,6 +534,10 @@ function pushOn(){
    .catch(function(e){if(e)pushLabel('error — tap to retry')});
 }
 $('pushb').onclick=function(){if(/ON$/.test($('pushb').textContent)){if(confirm('Send a test alert to all devices with alerts on?'))$('testb').onclick();return}pushOn()};
+// After-dinner feedback email: sent automatically 90 min after a table is marked Seated
+var fbSent={};
+function sendFeedback(b){if(fbSent[b.id]||(b.notified||[]).indexOf('feedback')>=0)return;fbSent[b.id]=1;tellGuest(b,bookingMsg(b,'feedback'),'feedback',function(k){b.notified=(b.notified||[]).concat([k]);req('/staff/booking',{op:'status',id:b.id,status:'seated',by:DEV,notified:k}).catch(function(){})})}
+setInterval(function(){if(!started||viewMode)return;var now=Date.now();bookings.forEach(function(b){if(b.kind==='reservation'&&b.status==='seated'&&b.email&&b.stTs&&now-b.stTs>90*60000&&now-b.stTs<12*3600000)sendFeedback(b)})},60000);
 setInterval(function(){$('clock').textContent=new Date().toLocaleTimeString('en-CA',{hour:'numeric',minute:'2-digit'})},1000);
 setInterval(function(){if(!$('app').classList.contains('hide')&&pane!=='pCal')renderAll()},30000);
 if(PIN){req('/staff/feed').then(showApp).catch(function(e){if(/PIN/i.test(e.message)){localStorage.removeItem('vs_pin');PIN=''}$('err').textContent=e.message})}
