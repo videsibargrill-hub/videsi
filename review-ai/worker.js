@@ -62,7 +62,7 @@ export default {
       });
       const j = await r.json();
       const text = (j.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('').trim();
-      if (!r.ok || !text) return reply({ error: 'AI unavailable' }, 502);
+      if (!r.ok || !text) return reply({ error: 'AI unavailable', detail: (j.error && (j.error.type + ': ' + j.error.message)) || null }, 502);
       return reply({ text });
     } catch {
       return reply({ error: 'AI unavailable' }, 502);
