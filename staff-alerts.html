@@ -233,7 +233,8 @@ function stopRing(){clearInterval(ringTimer);ringTimer=null}
 function keepAwake(){try{if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(function(){})}catch(e){}}
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&started){keepAwake();poll()}});
 // ---------- data ----------
-function apply(j){events=j.events||[];bookings=j.bookings||[]}
+var PEND={};
+function apply(j){events=j.events||[];bookings=j.bookings||[];bookings.forEach(function(b){if(PEND[b.id])b.status=PEND[b.id]})}
 function poll(){
   if(!PIN)return;
   req('/staff/feed').then(function(j){
@@ -262,10 +263,12 @@ function setOrder(e,st,mins){
   tellGuest(e,orderMsg(e,st),st,function(k){req('/staff/order',{id:e.id,st:st,mins:mins,by:DEV,notified:k}).catch(function(){})});
 }
 function setBooking(b,status,ackId){
+  if(PEND[b.id]===status)return;
+  PEND[b.id]=status;
   b.status=status;b.stBy=DEV;renderAll();
   if(ackId)ack([ackId]);
-  var saved=req('/staff/booking',{op:'status',id:b.id,status:status,by:DEV,ackId:ackId}).then(function(j){if(j&&j.booking&&j.booking.tok)b.tok=j.booking.tok},function(err){alert('Not saved: '+err.message)});
-  if(b.kind==='reservation')saved.then(function(){tellGuest(b,bookingMsg(b,status),status,function(k){req('/staff/booking',{op:'status',id:b.id,status:status,by:DEV,notified:k}).catch(function(){})})});
+  var saved=req('/staff/booking',{op:'status',id:b.id,status:status,by:DEV,ackId:ackId}).then(function(j){if(j&&j.booking&&j.booking.tok)b.tok=j.booking.tok;setTimeout(function(){delete PEND[b.id]},15000)},function(err){delete PEND[b.id];alert('Not saved: '+err.message);throw err});
+  if(b.kind==='reservation')saved.then(function(){tellGuest(b,bookingMsg(b,status),status,function(k){req('/staff/booking',{op:'status',id:b.id,status:status,by:DEV,notified:k}).catch(function(){})})}).catch(function(){});
   else if(status==='confirmed'&&b.phone)toast('Event confirmed — call '+first(b.name)+' to finalize menu & deposit',null,null);
 }
 // ---------- tell the customer (email automatically, text in one tap) ----------
@@ -302,11 +305,16 @@ function emailGuest(to,name,m){
     body:JSON.stringify({_subject:'✔ Sent to guest: '+m.sub+' — '+name,_template:'table',_captcha:'false',_autoresponse:m.txt,name:name,email:to,Message:m.txt,'Sent by':DEV})})})
    .then(function(r){return r.json().then(function(j){if(!r.ok||String(j.success)!=='true')throw 0})});
 }
+var SENT={};try{SENT=JSON.parse(localStorage.getItem('vs_sent')||'{}')}catch(e){}
+function keepSent(){try{localStorage.setItem('vs_sent',JSON.stringify(SENT))}catch(e){}}
 function tellGuest(rec,m,key,save){
   if(!m)return;
   if((rec.notified||[]).indexOf(key)>=0)return;
+  var lk=(rec.id||rec.ref||rec.email||'')+'|'+key;
+  if(SENT[lk])return; // already sending or sent — never email twice
+  SENT[lk]=Date.now();keepSent();
   var em=rec.email,ph=rec.phone;
-  if(em){toast('📧 Emailing '+first(rec.name)+'…');emailGuest(em,rec.name||'Guest',m).then(function(){rec.notified=(rec.notified||[]).concat([key]);save(key);toast('📧 Email sent to '+first(rec.name)+'. Text them too?',ph,m.txt)}).catch(function(){toast('Email didn’t send — tap Text to message them',ph,m.txt)})}
+  if(em){toast('📧 Emailing '+first(rec.name)+'…');emailGuest(em,rec.name||'Guest',m).then(function(){rec.notified=(rec.notified||[]).concat([key]);save(key);toast('📧 Email sent to '+first(rec.name)+'. Text them too?',ph,m.txt)}).catch(function(){delete SENT[lk];keepSent();toast('Email didn’t send — tap Text to message them',ph,m.txt)})}
   else if(ph)toast('No email for '+first(rec.name)+' — tap Text to send it from this phone',ph,m.txt);
 }
 // ---------- 10% codes (Videsi Family) — same staff PIN ----------
@@ -405,7 +413,7 @@ function card(e,live){
   }else if(e.bk&&live){
     var b=bookings.find(function(x){return x.id===e.bk});
     if(b&&b.status==='new'){
-      var c1=el('button','ok','✓ Confirm');c1.onclick=function(){setBooking(b,'confirmed',e.id)};a.appendChild(c1);
+      var c1=el('button','ok','✓ Confirm');c1.onclick=function(){c1.disabled=true;c1.textContent='Confirming…';setBooking(b,'confirmed',e.id)};a.appendChild(c1);
       var c2=el('button','callb','Decline');c2.onclick=function(){if(confirm('Decline this booking? Call the guest to let them know.'))setBooking(b,'declined',e.id)};a.appendChild(c2);
     }else{
       if(b){var st=el('div','done',b.status.toUpperCase()+(b.stBy?' · '+b.stBy:''));st.style.flex='1';st.style.alignSelf='center';a.appendChild(st)}
@@ -504,7 +512,7 @@ function renderAgenda(){
     k.appendChild(el('div','ln',(KLABEL[b.kind]||b.kind)+(b.guests?' · '+b.guests+' guests':'')+(b.note?'\n'+b.note:'')+(b.email?'\n✉ '+b.email:'')+((b.notified||[]).length?'\n📧 Guest emailed: '+b.notified.join(', '):'')+'\nFrom '+b.src+(b.stBy?' · '+b.status+' by '+b.stBy:'')));
     var s=el('div','sbtns');
     if(b.phone){var a=el('a',null,'📞 '+fmtPh(b.phone));a.href='tel:+1'+b.phone;s.appendChild(a);var mm=bookingMsg(b,b.status==='new'?'confirmed':b.status);if(mm&&b.kind==='reservation'){var tx=el('a',null,'📱 Text');tx.href=smsHref(b.phone,mm.txt);s.appendChild(tx)}}
-    function btn(lbl,st,cls){var x=el('button',cls||null,lbl);x.onclick=function(){if((st==='declined'||st==='cancelled')&&!confirm('Mark as '+st+'?'))return;var ev=events.find(function(e){return e.bk===b.id&&!e.ack});setBooking(b,st,ev?ev.id:null)};s.appendChild(x)}
+    function btn(lbl,st,cls){var x=el('button',cls||null,lbl);x.onclick=function(){if(x.disabled)return;if((st==='declined'||st==='cancelled')&&!confirm('Mark as '+st+'?'))return;x.disabled=true;var ev=events.find(function(e){return e.bk===b.id&&!e.ack});setBooking(b,st,ev?ev.id:null)};s.appendChild(x)}
     if(b.status==='new'){btn('✓ Confirm','confirmed','g');btn('Decline','declined')}
     else if(b.status==='confirmed'){btn('🪑 Seated','seated','g');btn('No-show','noshow');btn('Cancel','cancelled')}
     else{if(b.status==='seated'&&b.kind==='reservation'){var fbs=(b.notified||[]).indexOf('feedback')>=0;var fx=el('button',fbs?null:'g',fbs?'✓ Feedback sent':'✔ Finished · send feedback');if(!fbs)fx.onclick=function(){sendFeedback(b)};s.appendChild(fx)}btn('↺ Back to confirmed','confirmed')}
