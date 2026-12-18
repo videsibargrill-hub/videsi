@@ -106,7 +106,9 @@
       <div class="chips" id="dishes"></div>
       <div class="hl">What did you like?</div>
       <div class="chips" id="likes"></div>
-      <button class="btn" style="margin-top:6px" onclick="buildReview()">Make my review</button>
+      <div class="hl">Anything else? (optional)</div>
+      <input id="note" maxlength="200" placeholder="e.g. came for my mom's birthday">
+      <button class="btn" style="margin-top:6px" id="aiBtn" onclick="aiReview()">✨ Write it with AI</button>
       <div id="draftBox" class="hidden">
         <p style="font-size:13px;margin-bottom:8px">Here's a start. Change anything so it's in your own words:</p>
         <textarea id="draft"></textarea>
@@ -170,6 +172,26 @@
     parts.push(pick(["Will definitely be back!", "Highly recommend.", "Can't wait to come back."]));
     document.getElementById("draft").value = parts.join(" ");
     document.getElementById("draftBox").classList.remove("hidden");
+  }
+  const AI = "https://videsi-review.videsibargrill.workers.dev/draft";
+  async function aiReview() {
+    const btn = document.getElementById("aiBtn");
+    const dishes = [...document.querySelectorAll("#dishes .on")].map(b => b.textContent);
+    const likes = [...document.querySelectorAll("#likes .on")].map(b => b.textContent);
+    const note = document.getElementById("note").value.trim();
+    if (!dishes.length && !likes.length && !note) { alert("Tap what you enjoyed first 🙂"); return; }
+    btn.disabled = true; btn.textContent = "✨ Writing...";
+    try {
+      const r = await fetch(AI, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dishes, likes, note }) });
+      const j = await r.json();
+      if (!r.ok || !j.text) throw 0;
+      document.getElementById("draft").value = j.text;
+      document.getElementById("draftBox").classList.remove("hidden");
+    } catch (e) {
+      buildReview();
+      if (note) document.getElementById("draft").value += " " + note.charAt(0).toUpperCase() + note.slice(1) + (/[.!?]$/.test(note) ? "" : ".");
+    }
+    btn.disabled = false; btn.textContent = "✨ Write it again";
   }
   function copyDraft() {
     const x = document.getElementById("draft");
