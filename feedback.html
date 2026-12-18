@@ -76,6 +76,7 @@
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
   .chip { padding: 8px 12px; border-radius: 20px; border: 1px solid rgba(207,186,123,.45); background: rgba(8,35,22,.6); color: #f3ead2; font-size: 13px; cursor: pointer; font-family: inherit; }
   .chip.on { background: var(--gold); color: #10331f; border-color: var(--gold2); font-weight: 700; }
+  .photo { font-size: 14px; color: #e8d9a4; background: rgba(207,186,123,.12); border: 1px dashed rgba(207,186,123,.5); border-radius: 12px; padding: 10px 12px; margin: 0 0 14px; }
 </style>
 </head>
 <body>
@@ -100,6 +101,7 @@
     <h2>Thank you! 🙏</h2>
     <p>A quick Google review helps our small family restaurant a lot. <b style="color:var(--gold2);font-weight:700">Even one line is perfect</b>, like your favourite dish!</p>
     <a class="btn" href="https://g.page/r/CcLypuDpGYvBEAE/review" target="_blank" rel="noopener">⭐ Leave a Google Review</a>
+    <p class="photo">📸 <b>Add a photo of your dish!</b> It helps more people find us.</p>
     <button class="back" onclick="document.getElementById('helper').classList.toggle('hidden')">✍️ Need help writing it? Tap what you enjoyed</button>
     <div id="helper" class="hidden" style="margin-top:16px;text-align:left">
       <div class="hl">What did you have?</div>
@@ -113,7 +115,7 @@
         <p style="font-size:13px;margin-bottom:8px">Here's a start. Change anything so it's in your own words:</p>
         <textarea id="draft"></textarea>
         <a class="btn" href="https://g.page/r/CcLypuDpGYvBEAE/review" target="_blank" rel="noopener" onclick="copyDraft()">📋 Copy &amp; open Google</a>
-        <p style="font-size:12px;margin:0">On Google: tap your stars, then press and hold the text box and tap <b>Paste</b>.</p>
+        <p style="font-size:12px;margin:0">On Google: tap your stars, press and hold the text box and tap <b>Paste</b>, then tap 📷 to <b>add a photo of your food</b>.</p>
       </div>
     </div>
     <button class="back" onclick="show('step-bad')">Have a suggestion? Send us private feedback</button>
