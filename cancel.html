@@ -76,13 +76,13 @@
   function when(b) { return niceDate(b.date) + (b.time ? ' at ' + b.time : '') + (b.guests ? ' · ' + b.guests + ' guests' : ''); }
   function line(label, value) { var d = document.createElement('div'); var s = document.createElement('b'); s.textContent = label + ': '; d.appendChild(s); d.appendChild(document.createTextNode(value)); return d; }
 
-  // Email the guest a copy (same FormSubmit inbox the website and staff app use)
+  // Tell the restaurant inbox the guest cancelled (the guest already sees the confirmation on screen)
   function emailGuest(b) {
     if (!b.email) return Promise.resolve();
     var txt = 'Hi ' + (b.name || 'there') + ', your reservation at Videsi Bar & Grill for ' + when(b) + ' has been cancelled.\n\n' +
       'We hope to see you another time. Book again at videsibarandgrill.com or call 548-889-8190.\n\nVidesi Bar & Grill\n146 King St W, Kitchener · 548-889-8190\nvidesibarandgrill.com';
     return fetch('https://formsubmit.co/ajax/videsibargrill@gmail.com', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ _subject: '✔ Sent to guest: Your Videsi reservation is cancelled — ' + (b.name || 'Guest'), _template: 'table', _captcha: 'false', _autoresponse: txt,
+      body: JSON.stringify({ _subject: 'Guest cancelled online — ' + (b.name || 'Guest'), _template: 'table', _captcha: 'false', _autoresponse: txt,
         name: b.name || 'Guest', email: b.email, Message: txt, 'Sent by': 'Guest (online cancel)' }) }).catch(function () {});
   }
 
