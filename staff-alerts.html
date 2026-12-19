@@ -268,7 +268,7 @@ function setBooking(b,status,ackId){
   b.status=status;b.stBy=DEV;renderAll();
   if(ackId)ack([ackId]);
   var saved=req('/staff/booking',{op:'status',id:b.id,status:status,by:DEV,ackId:ackId}).then(function(j){if(j&&j.booking&&j.booking.tok)b.tok=j.booking.tok;setTimeout(function(){delete PEND[b.id]},15000)},function(err){delete PEND[b.id];alert('Not saved: '+err.message);throw err});
-  if(b.kind==='reservation')saved.then(function(){tellGuest(b,bookingMsg(b,status),status,function(k){req('/staff/booking',{op:'status',id:b.id,status:status,by:DEV,notified:k}).catch(function(){})})}).catch(function(){});
+  if(b.kind==='reservation')saved.then(function(){tellGuest(b,bookingMsg(b,status),status,function(k){req('/staff/booking',{op:'status',id:b.id,status:status,by:DEV,notified:k}).catch(function(){})})}).catch(function(e){try{console.error(e)}catch(x){}});
   else if(status==='confirmed'&&b.phone)toast('Event confirmed — call '+first(b.name)+' to finalize menu & deposit',null,null);
 }
 // ---------- tell the customer (email automatically, text in one tap) ----------
@@ -308,6 +308,8 @@ function emailGuest(to,name,m){
   return fetch(MAIL_URL,{method:'POST',body:JSON.stringify({pin:PIN,to:to,subject:m.sub,text:m.txt})})
    .then(function(r){return r.json()}).then(function(j){if(!j||!j.ok)throw new Error((j&&j.error)||'fail')});
 }
+var SENT={};try{SENT=JSON.parse(localStorage.getItem('vs_sent')||'{}')}catch(e){}
+function keepSent(){try{localStorage.setItem('vs_sent',JSON.stringify(SENT))}catch(e){}}
 function tellGuest(rec,m,key,save){
   if(!m)return;
   if((rec.notified||[]).indexOf(key)>=0)return;
