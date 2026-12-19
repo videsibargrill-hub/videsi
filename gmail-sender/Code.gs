@@ -2,14 +2,13 @@
  * Videsi guest email sender (Google Apps Script, runs inside videsibargrill@gmail.com)
  * The staff tablet calls this to email guests: booking confirmed, order accepted, etc.
  * Emails go out FROM videsibargrill@gmail.com, and a copy sits in Gmail "Sent".
- * Protected by the staff PIN (Project Settings > Script properties > STAFF_PIN).
+ * Protected by the staff PIN: it is checked against Videsi's staff server, never stored here.
  */
 function doPost(e) {
   var out = function (o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); };
   try {
     var b = JSON.parse(e.postData.contents || '{}');
-    var pin = PropertiesService.getScriptProperties().getProperty('STAFF_PIN');
-    if (!pin || String(b.pin) !== String(pin)) return out({ ok: false, error: 'Wrong PIN' });
+    if (!pinOk(String(b.pin || ''))) return out({ ok: false, error: 'Wrong PIN' });
     var to = String(b.to || '').trim();
     if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(to)) return out({ ok: false, error: 'Bad email' });
     var subject = String(b.subject || 'Videsi Bar & Grill').slice(0, 150);
@@ -27,6 +26,17 @@ function doPost(e) {
   } catch (err) {
     return out({ ok: false, error: String(err) });
   }
+}
+
+function pinOk(pin) {
+  if (!pin) return false;
+  var key = 'pin_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, pin));
+  var cache = CacheService.getScriptCache();
+  if (cache.get(key)) return true;
+  var r = UrlFetchApp.fetch('https://videsi-pay.videsibargrill.workers.dev/staff/vapid',
+    { method: 'get', headers: { 'X-Staff-Pin': pin }, muteHttpExceptions: true });
+  if (r.getResponseCode() === 200) { cache.put(key, '1', 21600); return true; }
+  return false;
 }
 
 function toHtml(t) {

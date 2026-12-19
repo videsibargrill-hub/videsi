@@ -302,7 +302,7 @@ var toastT=null;
 function toast(msg,ph,txt){$('toastm').textContent=msg;var a=$('toasta');if(ph&&txt){a.href=smsHref(ph,txt);a.classList.remove('hide')}else a.classList.add('hide');$('toast').classList.remove('hide');clearTimeout(toastT);toastT=setTimeout(function(){$('toast').classList.add('hide')},ph?15000:6000)}
 // Guest emails go out from videsibargrill@gmail.com via Google Apps Script (see gmail-sender/README.md).
 // (FormSubmit can't email guests from here — it only ever reached our own inbox.)
-var MAIL_URL='';
+var MAIL_URL='https://script.google.com/macros/s/AKfycbyiFc03EgGOO8IDJArA2io5W1vCqM9BSrSrJgXY5Whjmfw9EUejzZz70OaosPC1Ysuk/exec';
 function emailGuest(to,name,m){
   if(!MAIL_URL)return Promise.reject(new Error('nosetup'));
   return fetch(MAIL_URL,{method:'POST',body:JSON.stringify({pin:PIN,to:to,subject:m.sub,text:m.txt})})
