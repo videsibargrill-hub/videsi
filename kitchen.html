@@ -8,11 +8,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Videsi Kitchen">
 <link rel="manifest" href="/kitchen.webmanifest">
-<link rel="icon" href="/staff-icon-192.png">
-<link rel="apple-touch-icon" href="/staff-icon-192.png">
+<link rel="icon" href="/kitchen-icon-192.png">
+<link rel="apple-touch-icon" href="/kitchen-icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&family=Jost:wght@400;500;600&display=swap">
 <style>
-:root{--bg:#0b1f15;--card:#12301f;--card2:#0e2719;--line:#2a4a36;--gold:#e8cf8e;--gold2:#c9a45c;--txt:#f4efe2;--muted:#a9b8ad;--red:#e5484d;--green:#3ccf7a;--blue:#6fb3ff;--amber:#f0b44c}
-*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+:root{--bg:#0b1f15;--card:#12301f;--card2:#0e2719;--line:#2a4a36;--gold:#e8cf8e;--gold2:#cfa955;--txt:#f1ead8;--muted:#b9bfae;--display:"Cormorant Garamond",Georgia,serif;--body:"Jost",system-ui,sans-serif;--red:#e5484d;--green:#3ccf7a;--blue:#6fb3ff;--amber:#f0b44c}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 var(--body);-webkit-tap-highlight-color:transparent}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;border-radius:12px;padding:11px 14px;font-weight:700;background:var(--card2);border:1px solid var(--line);color:var(--txt)}
 button.gold{background:var(--gold);color:#13251a;border-color:var(--gold)}
@@ -28,7 +30,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold2);outline-o
 /* login */
 #login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
 .lbox{width:100%;max-width:380px;text-align:center}
-.lbox h1{font-size:28px;margin:6px 0 4px;color:var(--gold);letter-spacing:.02em}
+.lbox h1{font:600 34px/1.1 var(--display);margin:10px 0 4px;color:var(--gold);letter-spacing:.06em}
+.lbox img{width:150px;height:auto}
 .lbox p{margin:0 0 18px}
 #pin{font-size:28px;text-align:center;letter-spacing:8px;padding:16px;margin-bottom:12px}
 .big{width:100%;padding:16px;font-size:19px}
@@ -37,7 +40,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold2);outline-o
 .pad button{padding:16px;font-size:22px}
 /* app */
 header{position:sticky;top:0;z-index:5;background:rgba(11,31,21,.97);border-bottom:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:10px}
-.brand{font-weight:800;color:var(--gold);font-size:19px;line-height:1.1}
+.brand{font:600 22px/1 var(--display);color:var(--gold);letter-spacing:.04em}
+header img{width:40px;height:auto}
 .who{font-size:13px;color:var(--muted)}
 header .sp{flex:1}
 nav{display:flex;gap:6px;overflow-x:auto;padding:10px 12px;border-bottom:1px solid var(--line);position:sticky;top:57px;background:var(--bg);z-index:4}
@@ -46,7 +50,7 @@ nav button.on{background:var(--gold);color:#13251a;border-color:var(--gold)}
 nav b{margin-left:6px;background:var(--red);color:#fff;border-radius:999px;padding:0 7px;font-size:12px}
 main{padding:14px;max-width:980px;margin:0 auto 90px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
-.card h2{margin:0 0 10px;font-size:17px;color:var(--gold)}
+.card h2{margin:0 0 10px;font:600 21px/1.2 var(--display);color:var(--gold);letter-spacing:.02em}
 .row{display:flex;gap:8px;align-items:center}
 .row.wrap{flex-wrap:wrap}
 .grow{flex:1;min-width:0}
@@ -93,8 +97,8 @@ label.f>input,label.f>select{margin-top:4px}
 
 <section id="login">
   <div class="lbox">
-    <div style="font-size:42px">🧑‍🍳</div>
-    <h1>Videsi Kitchen</h1>
+    <img src="/kitchen-logo.webp" alt="Videsi">
+    <h1>Kitchen</h1>
     <p class="muted">Supplies & inventory. Enter the kitchen code.</p>
     <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="• • • •" aria-label="Your PIN">
     <div class="pad" id="pad"></div>
@@ -105,7 +109,7 @@ label.f>input,label.f>select{margin-top:4px}
 
 <section id="app" class="hide">
   <header>
-    <div><div class="brand">Videsi Kitchen</div><div class="who" id="who"></div></div>
+    <img src="/kitchen-logo.webp" alt="Videsi"><div><div class="brand">Videsi Kitchen</div><div class="who" id="who"></div></div>
     <div class="sp"></div>
     <button class="sm" id="refresh" title="Refresh">↻</button>
     <button class="sm" id="lock">Lock</button>
@@ -116,7 +120,7 @@ label.f>input,label.f>select{margin-top:4px}
 
 <div class="cart hide" id="cart"><div class="inner">
   <div class="row"><div class="grow"><b id="cartN"></b> <span class="muted small" id="cartList"></span></div>
-  <button class="sm" id="cartView">Review</button><button class="gold" id="cartSend">Send request</button></div>
+  <button class="sm bad" id="cartView">Clear</button><button class="gold" id="cartSend">Send ➜</button></div>
 </div></div>
 
 <dialog id="dlg"><div id="dlgBody"></div></dialog>
@@ -205,13 +209,30 @@ function doLogin() {
 }
 function logout(silent) {
   if (!silent && TOKEN) api('/logout', {}).catch(function () {});
-  TOKEN = ''; localStorage.removeItem('vk_token'); CART = []; D = null;
+  TOKEN = ''; localStorage.removeItem('vk_token'); CART = []; D = null; saveTok();
   $('app').classList.add('hide'); $('cart').classList.add('hide'); $('login').classList.remove('hide');
 }
 $('lock').onclick = function () { logout(false); };
 $('refresh').onclick = function () { load(true); };
 
-function start() { $('login').classList.add('hide'); $('app').classList.remove('hide'); load(true); }
+function saveTok() { try { if (window.caches) caches.open('vk').then(function (c) { return TOKEN ? c.put('/__tok', new Response(TOKEN)) : c.delete('/__tok'); }); } catch (e) {} }
+// 🔔 Automatic order alerts on this phone (for Akash / Kush). One tap, once.
+function b64ToBytes(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+function canPush() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+function alertsOn() { return localStorage.getItem('vk_alerts') === '1' && window.Notification && Notification.permission === 'granted'; }
+function turnOnAlerts() {
+  asWho('Whose phone is this? (they get the order alerts)', function () {
+    Notification.requestPermission().then(function (p) {
+      if (p !== 'granted') throw new Error('Notifications are blocked. Allow them for this site in Chrome settings.');
+      return navigator.serviceWorker.register('/kitchen-sw.js', { scope: '/kitchen.html' });
+    }).then(function (reg) { return navigator.serviceWorker.ready.then(function () { return reg; }); })
+      .then(function (reg) { return api('/push/key').then(function (j) { return reg.pushManager.getSubscription().then(function (s) { return s || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(j.key) }); }); }); })
+      .then(function (sub) { return api('/push/sub', { sub: sub.toJSON() }); })
+      .then(function () { localStorage.setItem('vk_alerts', '1'); saveTok(); toast('🔔 Alerts on — new orders will pop up on this phone'); render(); })
+      .catch(function (e) { toast(e.message || 'Could not turn on alerts', true); });
+  });
+}
+function start() { saveTok(); $('login').classList.add('hide'); $('app').classList.remove('hide'); load(true); }
 function load(withReport) {
   return api('/data').then(function (d) {
     D = d; $('who').textContent = d.me.shared ? 'Kitchen (shared code)' : d.me.name + ' · ' + roleName(d.me.role);
@@ -304,11 +325,28 @@ function renderOrder(m) {
       var inCart = CART.find(function (c) { return c.item_id === i.id; });
       list.appendChild(h('div', null,
         h('div', { class: 'grow', onclick: function () { showHistory(i.id); }, style: 'cursor:pointer' }, h('div', { class: 'iname' }, i.name, h('span', { class: 'muted small' }, ' · ' + i.unit)), h('div', { class: 'meta' + (open.length ? ' gold-t' : '') }, meta.join(' · '))),
-        inCart ? h('span', { class: 'gold-t', style: 'font-weight:700' }, fmtQ(inCart.qty) + ' ' + i.unit) : null,
-        h('button', { class: 'sm' + (inCart ? '' : ' gold'), onclick: function () { askQty(i, inCart ? inCart.qty : '', function (q) { addCart(i.id, q, null, true); }); } }, inCart ? 'Change' : '+ Add')));
+        stepper(i, inCart, drawList)));
     });
   }
+  window.__redrawList = drawList;
   drawList();
+}
+// − qty + right on the row. Tap + to add; type any number; − to 0 removes it.
+function stepper(i, inCart, redraw) {
+  if (!inCart) return h('button', { class: 'sm gold', style: 'min-width:72px', onclick: function () { setQty(i.id, 1); redraw(); } }, '+ Add');
+  var inp = h('input', { type: 'number', inputmode: 'decimal', step: 'any', min: '0', value: inCart.qty, style: 'width:62px;text-align:center;padding:8px 4px;font-weight:700',
+    onchange: function () { setQty(i.id, Number(inp.value) || 0); redraw(); }, oninput: function () { if (Number(inp.value) > 0) { inCart.qty = Number(inp.value); renderCart(); } } });
+  return h('div', { class: 'row', style: 'gap:4px' },
+    h('button', { class: 'sm', style: 'width:38px;font-size:18px', onclick: function () { setQty(i.id, Math.max(0, inCart.qty - 1)); redraw(); } }, '−'),
+    inp,
+    h('button', { class: 'sm gold', style: 'width:38px;font-size:18px', onclick: function () { setQty(i.id, inCart.qty + 1); redraw(); } }, '+'),
+    h('span', { class: 'muted small', style: 'min-width:30px' }, i.unit));
+}
+function setQty(id, q) {
+  var c = CART.find(function (x) { return x.item_id === id; });
+  if (q <= 0) { CART = CART.filter(function (x) { return x.item_id !== id; }); }
+  else if (c) c.qty = Math.round(q * 100) / 100; else CART.push({ item_id: id, qty: q, note: '' });
+  renderCart();
 }
 function newItem(name) {
   var unit = h('select', null, ['kg', 'L', 'bunch', 'case', 'bag', 'box', 'tray', 'can', 'bottle', 'unit'].map(function (u) { return h('option', { value: u }, u); }));
@@ -319,9 +357,9 @@ function newItem(name) {
     save.disabled = true;
     api('/item/quick', { name: nm.value, unit: unit.value, category: cat.value }).then(function (j) {
       closeDlg(); FILTER.q = '';
-      return load(false).then(function () { var it = item(j.id); askQty(it, '', function (q) { addCart(j.id, q, null, true); }); });
+      return load(false).then(function () { setQty(j.id, 1); render(); toast('Added — set the quantity with − / +'); });
     }).catch(function (e) { toast(e.message, true); save.disabled = false; });
-  } }, 'Add & choose qty');
+  } }, 'Add');
   openDlg(h('div', null, h('h2', { class: 'gold-t', style: 'margin:0 0 8px' }, 'New item'), h('label', { class: 'f' }, 'Name', nm), h('div', { class: 'grid2' }, h('label', { class: 'f' }, 'Unit', unit), h('label', { class: 'f' }, 'Type', cat)),
     h('p', { class: 'small muted' }, 'It is saved for next time too. Chef Akash can fix the name or details later.'), h('div', { class: 'row' }, h('button', { class: 'grow', onclick: closeDlg }, 'Cancel'), save)));
 }
@@ -345,8 +383,19 @@ function renderCart() {
   $('cartN').textContent = CART.length + ' item' + (CART.length > 1 ? 's' : '');
   $('cartList').textContent = CART.map(function (c) { return item(c.item_id).name; }).join(', ');
 }
-$('cartView').onclick = reviewCart;
-$('cartSend').onclick = reviewCart;
+$('cartView').onclick = function () { if (confirm('Clear your order list?')) { CART = []; render(); } };
+$('cartSend').onclick = sendCart;
+// One step: tap Send → (kitchen code) tap your name → sent.
+function sendCart() {
+  var lines = CART.filter(function (c) { return c.qty > 0; });
+  if (!lines.length) { toast('Add items first', true); return; }
+  if (D.me.shared) ACTOR = null;
+  asWho('Who is ordering? Tap your name to send ' + lines.length + ' item(s).', function () {
+    $('cartSend').disabled = true;
+    api('/order', { lines: lines }).then(function (j) { CART = []; if (D.me.shared) ACTOR = null; load(true); toast('Sent ✓ ' + j.added + ' item(s) — on the shopping list'); })
+      .catch(function (e) { toast(e.message, true); }).then(function () { $('cartSend').disabled = false; });
+  });
+}
 function reviewCart() {
   if (D.me.shared) ACTOR = null; // everyone picks their own name for every order
   var body = h('div');
@@ -395,6 +444,7 @@ function renderRequests(m) {
   var approved = D.orders.filter(function (o) { return /requested|approved/.test(o.status); });
   if (FILTER.reqs === 'tobuy') m.appendChild(h('p', { class: 'small muted', style: 'margin:0 0 8px' }, 'Live list — new requests from Ali, Prem, Sucha or Akash show up here automatically. Tap ✓ Bought when it\'s in the cart.'));
   if (isChef() && approved.length && FILTER.reqs === 'tobuy') m.appendChild(h('button', { class: 'gold', style: 'width:100%;margin-bottom:12px', onclick: supplierLists }, '📋 Copy / send the list (by store)'));
+  if (canPush() && !alertsOn()) m.appendChild(h('button', { class: 'gold', style: 'width:100%;margin-bottom:12px', onclick: turnOnAlerts }, '🔔 Get order alerts on this phone (Akash / Kush)'));
   var rows = D.orders.filter(function (o) { return matchF(o, FILTER.reqs); });
   if (!rows.length) { m.appendChild(h('div', { class: 'empty' }, 'Nothing here.')); return; }
   rows.forEach(function (o) { m.appendChild(orderCard(o)); });
@@ -574,7 +624,7 @@ function showHistory(id) {
     openDlg(h('div', null, h('h2', { class: 'gold-t', style: 'margin:0 0 4px' }, it.name),
       h('div', { class: 'muted small' }, (sup(it.supplier_id) ? 'Supplier: ' + sup(it.supplier_id) + ' · ' : '') + (it.last_price != null ? 'Last price ' + money(it.last_price) + '/' + it.unit : 'No price yet') + (s && s.avg_daily_use != null ? ' · uses ~' + fmtQ(s.avg_daily_use) + ' ' + it.unit + '/day' : '')),
       h('h3', null, 'Orders'), ol, h('h3', null, 'Stock counts'), cl,
-      h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'grow', onclick: closeDlg }, 'Close'), it.active ? h('button', { class: 'gold grow', onclick: function () { closeDlg(); askQty(it, '', function (q) { addCart(id, q, null, true); }); } }, '+ Order') : null)));
+      h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'grow', onclick: closeDlg }, 'Close'), it.active ? h('button', { class: 'gold grow', onclick: function () { closeDlg(); setQty(id, 1); render(); toast('Added to your order'); } }, '+ Order') : null)));
   }).catch(function (e) { toast(e.message, true); });
 }
 

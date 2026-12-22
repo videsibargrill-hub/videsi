@@ -35,6 +35,7 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS counts_item ON counts(item_id, counted_at)`,
   `CREATE TABLE IF NOT EXISTS throttle (k TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT)`,
+  `CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT PRIMARY KEY, user_id INTEGER, created_at INTEGER)`,
 ];
 
 // A starting list for a Punjabi + Desi Chinese kitchen. The manager edits it (units, par levels, suppliers) in the app.
@@ -91,7 +92,10 @@ export default {
       switch (path) {
         case '/logout': await env.DB.prepare('DELETE FROM sessions WHERE token=?').bind(req.headers.get('X-Token')).run(); return json({ ok: true });
         case '/data': return json(await data(env, me));
-        case '/order': return json(await createOrders(env, me, body));
+        case '/order': { const res = await createOrders(env, me, body); ctx.waitUntil(orderAlert(env, me, body).catch(() => {})); return json(res); }
+        case '/push/key': return json({ key: (await vapidKeys(env)).pub });
+        case '/push/sub': return json(await pushSub(env, me, body));
+        case '/alerts/latest': return json(JSON.parse(((await env.DB.prepare("SELECT v FROM settings WHERE k='last_alert'").first()) || {}).v || '{}'));
         case '/order/update': return json(await updateOrder(env, me, body, need));
         case '/count': return json(await saveCounts(env, me, body));
         case '/fresh': return json(await freshCheck(env, me, body));
@@ -302,6 +306,51 @@ async function saveCounts(env, me, body) {
   if (!stmts.length) throw httpErr(400, 'Enter at least one count.');
   await env.DB.batch(stmts);
   return { ok: true, saved: stmts.length };
+}
+
+// ---------- Automatic phone alerts (Web Push) ----------
+// Akash / Kush tap "Get order alerts" once on their phone. Every new order then pops up as a notification.
+// Pushes carry no data; the phone's app fetches the newest alert text with its login.
+const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function vapidKeys(env) {
+  const row = await env.DB.prepare("SELECT v FROM settings WHERE k='vapid'").first();
+  if (row) return JSON.parse(row.v);
+  const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const k = { pub: b64u(await crypto.subtle.exportKey('raw', kp.publicKey)), jwk: await crypto.subtle.exportKey('jwk', kp.privateKey) };
+  await env.DB.prepare("INSERT OR IGNORE INTO settings (k, v) VALUES ('vapid', ?)").bind(JSON.stringify(k)).run();
+  return JSON.parse((await env.DB.prepare("SELECT v FROM settings WHERE k='vapid'").first()).v);
+}
+async function vapidAuth(env, endpoint) {
+  const k = await vapidKeys(env);
+  const enc = (o) => b64u(new TextEncoder().encode(JSON.stringify(o)));
+  const unsigned = enc({ typ: 'JWT', alg: 'ES256' }) + '.' + enc({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'mailto:videsibargrill@gmail.com' });
+  const key = await crypto.subtle.importKey('jwk', k.jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(unsigned));
+  return 'vapid t=' + unsigned + '.' + b64u(sig) + ', k=' + k.pub;
+}
+async function pushSub(env, me, b) {
+  const ep = String((b.sub && b.sub.endpoint) || '');
+  if (!/^https:\/\//.test(ep) || ep.length > 1000) throw httpErr(400, 'Bad subscription.');
+  if (b.off) { await env.DB.prepare('DELETE FROM push_subs WHERE endpoint=?').bind(ep).run(); return { ok: true }; }
+  await env.DB.prepare('INSERT OR REPLACE INTO push_subs (endpoint, user_id, created_at) VALUES (?,?,?)').bind(ep, me.actor, now()).run();
+  return { ok: true };
+}
+async function orderAlert(env, me, body) {
+  const lines = Array.isArray(body.lines) ? body.lines.slice(0, 60) : [];
+  const items = Object.fromEntries((await env.DB.prepare('SELECT id, name, unit FROM items').all()).results.map((i) => [i.id, i]));
+  const list = lines.filter((l) => items[Number(l.item_id)] && num(l.qty) > 0).map((l) => { const i = items[Number(l.item_id)]; return i.name + ' ' + num(l.qty) + ' ' + i.unit; });
+  if (!list.length) return;
+  const who = await nameOf(env, me.actor);
+  await env.DB.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES ('last_alert', ?)").bind(JSON.stringify({ title: '🛒 ' + who + ' ordered ' + list.length + ' item(s)', body: list.join(', ').slice(0, 300), ts: now() })).run();
+  const subs = (await env.DB.prepare('SELECT endpoint FROM push_subs WHERE user_id IS NULL OR user_id <> ?').bind(me.actor).all()).results;
+  const dead = [];
+  await Promise.all(subs.map(async (s) => {
+    try {
+      const r = await fetch(s.endpoint, { method: 'POST', headers: { Authorization: await vapidAuth(env, s.endpoint), TTL: '3600', Urgency: 'high', 'Content-Length': '0' } });
+      if (r.status === 404 || r.status === 410) dead.push(s.endpoint);
+    } catch (e) {}
+  }));
+  for (const d of dead) await env.DB.prepare('DELETE FROM push_subs WHERE endpoint=?').bind(d).run();
 }
 
 // ---------- Freshness checks ----------
