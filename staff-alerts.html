@@ -70,6 +70,7 @@ main{padding:8px 14px 40px;display:grid;grid-template-columns:repeat(auto-fill,m
 #start p{color:var(--muted);max-width:420px;margin:16px auto 0}
 
 .tabs{display:flex;gap:6px;padding:10px 14px 0}
+@media (max-width:700px){.tabs{gap:4px;padding:8px 8px 0;overflow-x:auto}.tab{font-size:14px;padding:12px 6px;min-width:0}}
 .tab{flex:1;padding:14px 10px;border-radius:14px 14px 0 0;background:#0e2719;border:1px solid var(--line);border-bottom:0;color:var(--muted);font-weight:800;font-size:17px}
 .tab.on{background:var(--card);color:var(--gold)}
 .tab b{margin-left:6px;background:var(--red);color:#fff;border-radius:999px;padding:0 8px;font-size:14px}
@@ -151,9 +152,11 @@ main{padding:8px 14px 40px;display:grid;grid-template-columns:repeat(auto-fill,m
   <button class="tab on" data-p="pLive">🔔 Live</button>
   <button class="tab" data-p="pOrd">🛍 Orders</button>
   <button class="tab" data-p="pCal">📅 Bookings</button>
+  <button class="tab" data-p="pKit">🛒 Kitchen</button>
   <button class="tab" data-p="pCode">🎟 10% Codes</button>
  </div>
  <div class="pane" id="pLive"><div class="chips" id="chips"></div><main id="list"></main></div>
+ <div class="pane hide" id="pKit"><main id="kitlist"></main></div>
  <div class="pane hide" id="pOrd"><div class="board" id="board"></div></div>
  <div class="pane hide" id="pCal"><div class="cal">
   <div><div class="mhead"><button id="mprev">‹</button><h2 id="mtitle"></h2><button id="mtoday">Today</button><button id="mnext">›</button></div>
@@ -224,7 +227,7 @@ $('startb').onclick=function(){
   beep(0.05);$('start').classList.add('hide');keepAwake();started=true;poll();setInterval(poll,5000);savePin();pushInit().then(function(){if(/OFF/.test($('pushb').textContent))pushOn()});
   try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(function(){})}catch(e){}
 };
-[].forEach.call(document.querySelectorAll('.tab'),function(t){t.onclick=function(){pane=t.dataset.p;[].forEach.call(document.querySelectorAll('.tab'),function(x){x.classList.toggle('on',x===t)});['pLive','pOrd','pCal','pCode'].forEach(function(id){$(id).classList.toggle('hide',id!==pane)});renderAll()}});
+[].forEach.call(document.querySelectorAll('.tab'),function(t){t.onclick=function(){pane=t.dataset.p;[].forEach.call(document.querySelectorAll('.tab'),function(x){x.classList.toggle('on',x===t)});['pLive','pOrd','pCal','pCode','pKit'].forEach(function(id){$(id).classList.toggle('hide',id!==pane)});renderAll()}});
 // ---------- sound ----------
 function tone(f,t0,d,vol){var o=ctx.createOscillator(),g=ctx.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol,t0+0.02);g.gain.setValueAtTime(vol,t0+d-0.05);g.gain.linearRampToValueAtTime(0,t0+d);o.connect(g);g.connect(ctx.destination);o.start(t0);o.stop(t0+d+0.02)}
 function beep(vol){if(!ctx)return;try{ctx.resume();var t=ctx.currentTime+0.02;vol=vol==null?0.5:vol;[880,1175,880,1175].forEach(function(f,i){tone(f,t+i*0.28,0.24,vol)});tone(1568,t+1.25,0.45,vol)}catch(e){}}
@@ -367,7 +370,7 @@ $('rok').onclick=function(){
   var un=events.filter(function(e){return !e.ack});
   ack(un.map(function(e){return e.id}));viewMode=false;
   // jump to the right screen so staff can accept / confirm
-  var e=un[0];if(e&&ORD.indexOf(e.kind)>=0)goTab('pOrd');else if(e&&e.bk){var b=bookings.find(function(x){return x.id===e.bk});if(b){selDay=b.date;calMonth=new Date(b.date+'T12:00')}goTab('pCal')}
+  var e=un[0];if(e&&e.kind==='kitchen')goTab('pKit');else if(e&&ORD.indexOf(e.kind)>=0)goTab('pOrd');else if(e&&e.bk){var b=bookings.find(function(x){return x.id===e.bk});if(b){selDay=b.date;calMonth=new Date(b.date+'T12:00')}goTab('pCal')}
 };
 $('rview').onclick=function(){viewMode=true;hideRing();setTimeout(function(){if(viewMode&&events.some(function(e){return !e.ack})){viewMode=false;showRing()}},60000)};
 function goTab(id){var t=document.querySelector('.tab[data-p="'+id+'"]');if(t)t.onclick()}
@@ -377,13 +380,23 @@ function tstr(ts){return new Date(ts).toLocaleTimeString('en-CA',{hour:'numeric'
 function ago(ts){var m=Math.round((Date.now()-ts)/60000);return m<1?'just now':m<60?m+' min ago':Math.floor(m/60)+' h ago'}
 function dayOf(ts){var d=new Date(ts),t=new Date();var n=Math.round((new Date(t.getFullYear(),t.getMonth(),t.getDate())-new Date(d.getFullYear(),d.getMonth(),d.getDate()))/864e5);return n===0?'Today':n===1?'Yesterday':d.toLocaleDateString('en-CA',{weekday:'long',month:'short',day:'numeric'})}
 function mins(t){var m=String(t||'').match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);if(!m)return 9999;var h=+m[1];if(m[3]){h=h%12;if(/pm/i.test(m[3]))h+=12}return h*60+ +m[2]}
-function inGroup(e,g){return g==='all'||(GROUPS[g].k||[]).indexOf(e.kind)>=0}
+function inGroup(e,g){if(e.kind==='kitchen')return false;return g==='all'||(GROUPS[g].k||[]).indexOf(e.kind)>=0}
 function callBtn(ph){var a=el('a','callb','📞 '+fmtPh(ph));a.href='tel:+1'+ph;return a}
-function renderAll(){renderTabs();if(pane==='pLive')renderLive();if(pane==='pOrd')renderBoard();if(pane==='pCal'&&!adding)renderCal()}
+function renderAll(){renderTabs();if(pane==='pLive')renderLive();if(pane==='pKit')renderKitchen();if(pane==='pOrd')renderBoard();if(pane==='pCal'&&!adding)renderCal()}
 function renderTabs(){
-  var nl=events.filter(function(e){return !e.ack}).length,no=events.filter(function(e){return ORD.indexOf(e.kind)>=0&&!e.st}).length,
+  var nk=events.filter(function(e){return !e.ack&&e.kind==='kitchen'}).length;
+  var nl=events.filter(function(e){return !e.ack&&e.kind!=='kitchen'}).length,no=events.filter(function(e){return ORD.indexOf(e.kind)>=0&&!e.st}).length,
       nb=bookings.filter(function(b){return b.status==='new'}).length;
-  [['pLive','🔔 Live',nl],['pOrd','🛍 Orders',no],['pCal','📅 Bookings',nb]].forEach(function(x){var t=document.querySelector('.tab[data-p="'+x[0]+'"]');t.textContent=x[1];if(x[2]){var b=el('b',null,x[2]);t.appendChild(b)}});
+  [['pLive','🔔 Live',nl],['pOrd','🛍 Orders',no],['pCal','📅 Bookings',nb],['pKit','🛒 Kitchen',nk]].forEach(function(x){var t=document.querySelector('.tab[data-p="'+x[0]+'"]');t.textContent=x[1];if(x[2]){var b=el('b',null,x[2]);t.appendChild(b)}});
+}
+// ---------- KITCHEN (supply orders from kitchen.html — kept apart from guests' orders & bookings) ----------
+function renderKitchen(){
+  var L=$('kitlist');L.innerHTML='';
+  var top=el('div','acts');var open=el('a','ok','📋 Open shopping list');open.href='/kitchen.html';open.target='_blank';top.appendChild(open);L.appendChild(top);
+  var list=events.filter(function(e){return e.kind==='kitchen'});
+  if(!list.length){L.appendChild(el('div','empty','No kitchen orders yet. When a cook or the bar orders supplies in the kitchen app, it rings here.'));return}
+  var lastDay='';
+  list.forEach(function(e){var dn=dayOf(e.ts);if(dn!==lastDay){lastDay=dn;L.appendChild(el('div','day',dn))}L.appendChild(card(e,true))});
 }
 // ---------- LIVE ----------
 function renderLive(){
