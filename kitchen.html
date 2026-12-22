@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Videsi Kitchen — Supplies & Inventory</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0b1f15">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Videsi Kitchen">
+<link rel="manifest" href="/kitchen.webmanifest">
+<link rel="icon" href="/staff-icon-192.png">
+<link rel="apple-touch-icon" href="/staff-icon-192.png">
+<style>
+:root{--bg:#0b1f15;--card:#12301f;--card2:#0e2719;--line:#2a4a36;--gold:#e8cf8e;--gold2:#c9a45c;--txt:#f4efe2;--muted:#a9b8ad;--red:#e5484d;--green:#3ccf7a;--blue:#6fb3ff;--amber:#f0b44c}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;padding:11px 14px;font-weight:700;background:var(--card2);border:1px solid var(--line)}
+button.gold{background:var(--gold);color:#13251a;border-color:var(--gold)}
+button.ok{background:var(--green);color:#06210f;border-color:var(--green)}
+button.bad{background:transparent;color:#ff9a9a;border-color:#6b2b2d}
+button.sm{padding:7px 10px;font-size:14px;border-radius:10px}
+button:disabled{opacity:.5;cursor:default}
+input,select,textarea{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px 11px;width:100%;min-width:0}
+textarea{resize:vertical;min-height:64px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--gold2);outline-offset:0}
+.hide{display:none!important}
+.muted{color:var(--muted)}.small{font-size:13px}.gold-t{color:var(--gold)}
+/* login */
+#login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.lbox{width:100%;max-width:380px;text-align:center}
+.lbox h1{font-size:28px;margin:6px 0 4px;color:var(--gold);letter-spacing:.02em}
+.lbox p{margin:0 0 18px}
+#pin{font-size:28px;text-align:center;letter-spacing:8px;padding:16px;margin-bottom:12px}
+.big{width:100%;padding:16px;font-size:19px}
+.err{color:#ff9a9a;min-height:22px;margin-top:10px}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+.pad button{padding:16px;font-size:22px}
+/* app */
+header{position:sticky;top:0;z-index:5;background:rgba(11,31,21,.97);border-bottom:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:10px}
+.brand{font-weight:800;color:var(--gold);font-size:19px;line-height:1.1}
+.who{font-size:13px;color:var(--muted)}
+header .sp{flex:1}
+nav{display:flex;gap:6px;overflow-x:auto;padding:10px 12px;border-bottom:1px solid var(--line);position:sticky;top:57px;background:var(--bg);z-index:4}
+nav button{white-space:nowrap;border-radius:999px;padding:9px 14px;font-weight:600}
+nav button.on{background:var(--gold);color:#13251a;border-color:var(--gold)}
+nav b{margin-left:6px;background:var(--red);color:#fff;border-radius:999px;padding:0 7px;font-size:12px}
+main{padding:14px;max-width:980px;margin:0 auto 90px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.card h2{margin:0 0 10px;font-size:17px;color:var(--gold)}
+.row{display:flex;gap:8px;align-items:center}
+.row.wrap{flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin:8px 0}
+.chip{white-space:nowrap;border-radius:999px;padding:7px 12px;font-weight:600;font-size:14px}
+.chip.on{background:var(--gold2);color:#13251a;border-color:var(--gold2)}
+.list>div{display:flex;gap:10px;align-items:center;padding:10px 2px;border-bottom:1px solid rgba(42,74,54,.6)}
+.list>div:last-child{border-bottom:0}
+.iname{font-weight:700}
+.meta{font-size:13px;color:var(--muted)}
+.qty{width:84px;text-align:center}
+.st{font-size:12px;font-weight:800;padding:3px 8px;border-radius:999px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+.st.requested{background:rgba(240,180,76,.18);color:var(--amber)}
+.st.approved{background:rgba(111,179,255,.16);color:var(--blue)}
+.st.ordered{background:rgba(232,207,142,.18);color:var(--gold)}
+.st.received{background:rgba(60,207,122,.16);color:var(--green)}
+.st.cancelled{background:rgba(229,72,77,.15);color:#ff9a9a}
+.ocard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.ocard .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.ocard .acts>*{flex:1;min-width:110px}
+.cart{position:fixed;left:0;right:0;bottom:0;background:#0f2a1b;border-top:2px solid var(--gold2);padding:10px 14px calc(10px + env(safe-area-inset-bottom));z-index:6}
+.cart .inner{max-width:980px;margin:0 auto}
+.bar{height:10px;background:var(--card2);border-radius:99px;overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;background:var(--gold2);border-radius:99px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid rgba(42,74,54,.6);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.tw{overflow-x:auto}
+.low{color:#ff9a9a;font-weight:700}
+.ai{border-color:var(--gold2);background:linear-gradient(180deg,#163a26,#12301f)}
+.answer{white-space:pre-wrap;margin-top:10px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;background:var(--gold);color:#13251a;font-weight:700;padding:10px 16px;border-radius:12px;z-index:50;box-shadow:0 6px 24px rgba(0,0,0,.4);max-width:90vw}
+.toast.bad{background:var(--red);color:#fff}
+dialog{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:16px;max-width:560px;width:calc(100% - 24px);padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+label.f{display:block;font-size:13px;color:var(--muted);margin-bottom:8px}
+label.f>input,label.f>select{margin-top:4px}
+.empty{color:var(--muted);text-align:center;padding:18px}
+@media (max-width:520px){.hidem{display:none}}
+</style></head>
+<body>
+
+<section id="login">
+  <div class="lbox">
+    <div style="font-size:42px">🧑‍🍳</div>
+    <h1>Videsi Kitchen</h1>
+    <p class="muted">Supplies & inventory. Enter your own PIN.</p>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="• • • •" aria-label="Your PIN">
+    <div class="pad" id="pad"></div>
+    <button class="gold big" id="go">Log in</button>
+    <div class="err" id="lerr"></div>
+  </div>
+</section>
+
+<section id="app" class="hide">
+  <header>
+    <div><div class="brand">Videsi Kitchen</div><div class="who" id="who"></div></div>
+    <div class="sp"></div>
+    <button class="sm" id="refresh" title="Refresh">↻</button>
+    <button class="sm" id="lock">Lock</button>
+  </header>
+  <nav id="tabs"></nav>
+  <main id="main"></main>
+</section>
+
+<div class="cart hide" id="cart"><div class="inner">
+  <div class="row"><div class="grow"><b id="cartN"></b> <span class="muted small" id="cartList"></span></div>
+  <button class="sm" id="cartView">Review</button><button class="gold" id="cartSend">Send request</button></div>
+</div></div>
+
+<dialog id="dlg"><div id="dlgBody"></div></dialog>
+
+<script>
+'use strict';
+// After deploying the worker, put its address here.
+var API = 'https://videsi-kitchen.videsibargrill.workers.dev';
+try { var qp = new URLSearchParams(location.search).get('api'); if (qp && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(qp)) API = qp; } catch (e) {}
+
+var TOKEN = localStorage.getItem('vk_token') || '';
+var D = null, REPORT = null, TAB = 'order', CART = [], FILTER = { cat: 'All', q: '', reqs: 'tobuy', days: new Date().getFullYear() + '-' + String(new Date().getMonth() + 1).padStart(2, '0') };
+var $ = function (id) { return document.getElementById(id); };
+
+// ---------- tiny DOM helper (text only, never HTML) ----------
+function h(tag, attrs) {
+  var e = document.createElement(tag), kids = [].slice.call(arguments, 2);
+  if (attrs) for (var k in attrs) {
+    var v = attrs[k]; if (v == null || v === false) continue;
+    if (k === 'class') e.className = v; else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);
+    else if (k === 'value') e.value = v; else if (k === 'checked') e.checked = !!v; else e.setAttribute(k, v === true ? '' : v);
+  }
+  (function add(list) { list.forEach(function (c) { if (c == null || c === false) return; if (Array.isArray(c)) add(c); else e.appendChild(typeof c === 'object' ? c : document.createTextNode(String(c))); }); })(kids);
+  return e;
+}
+function toast(msg, bad) { var t = h('div', { class: 'toast' + (bad ? ' bad' : '') }, msg); document.body.appendChild(t); setTimeout(function () { t.remove(); }, 2600); }
+
+function api(path, body, raw) {
+  return fetch(API + path, { method: body ? 'POST' : 'GET', headers: { 'X-Token': TOKEN, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
+    .then(function (r) {
+      if (raw && r.ok) return r;
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (r.status === 401 && path !== '/login') { logout(true); throw new Error('Please log in again.'); }
+        if (!r.ok) throw new Error(j.error || ('Error ' + r.status)); return j;
+      });
+    });
+}
+
+// ---------- formatting ----------
+function fmtQ(x) { return x == null ? '—' : (Math.round(x * 100) / 100).toString(); }
+function money(x) { return x == null ? '—' : '$' + Number(x).toFixed(2); }
+function ago(ms) {
+  if (!ms) return 'never'; var d = (Date.now() - ms) / 864e5;
+  if (d < 1 / 24) return Math.max(1, Math.round(d * 1440)) + ' min ago'; if (d < 1) return Math.round(d * 24) + ' h ago';
+  if (d < 2) return 'yesterday'; return Math.round(d) + ' days ago';
+}
+function when(ms) { return ms ? new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; }
+function item(id) { return (D.items || []).find(function (i) { return i.id === id; }) || { name: '(deleted item)', unit: '' }; }
+function user(id) { var u = (D.users || []).find(function (x) { return x.id === id; }); return u ? u.name : '—'; }
+function sup(id) { var s = (D.suppliers || []).find(function (x) { return x.id === id; }); return s ? s.name : ''; }
+function rank(r) { return { cook: 1, chef: 2, manager: 3 }[r] || 0; }
+function isChef() { return rank(D.me.role) >= 2; }
+function isMgr() { return rank(D.me.role) >= 3; }
+function roleName(r) { return { cook: 'Cook', chef: 'Executive chef', manager: 'Manager' }[r] || r; }
+function lastOrdered(id) { var r = (D.lastOrdered || []).find(function (x) { return x.item_id === id; }); return r ? r.at : null; }
+function lastCount(id) { return (D.lastCounts || []).find(function (x) { return x.item_id === id; }); }
+function stockOf(id) { return REPORT && REPORT.stock.find(function (s) { return s.item_id === id; }); }
+
+// ---------- login ----------
+(function () {
+  var pad = $('pad');
+  ['1','2','3','4','5','6','7','8','9','⌫','0','✓'].forEach(function (k) {
+    pad.appendChild(h('button', { type: 'button', onclick: function () {
+      var p = $('pin'); if (k === '⌫') p.value = p.value.slice(0, -1); else if (k === '✓') doLogin(); else if (p.value.length < 8) p.value += k;
+    } }, k));
+  });
+  $('go').onclick = doLogin;
+  $('pin').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
+})();
+function doLogin() {
+  var pin = $('pin').value.trim(); if (!pin) { $('lerr').textContent = 'Enter your PIN'; return; }
+  $('lerr').textContent = 'Checking…';
+  api('/login', { pin: pin }).then(function (j) { TOKEN = j.token; localStorage.setItem('vk_token', TOKEN); $('pin').value = ''; $('lerr').textContent = ''; start(); })
+    .catch(function (e) { $('lerr').textContent = e.message; $('pin').value = ''; });
+}
+function logout(silent) {
+  if (!silent && TOKEN) api('/logout', {}).catch(function () {});
+  TOKEN = ''; localStorage.removeItem('vk_token'); CART = []; D = null;
+  $('app').classList.add('hide'); $('cart').classList.add('hide'); $('login').classList.remove('hide');
+}
+$('lock').onclick = function () { logout(false); };
+$('refresh').onclick = function () { load(true); };
+
+function start() { $('login').classList.add('hide'); $('app').classList.remove('hide'); load(true); }
+function load(withReport) {
+  return api('/data').then(function (d) {
+    D = d; $('who').textContent = d.me.name + ' · ' + roleName(d.me.role);
+    if (withReport || !REPORT) return api(reportPath()).then(function (r) { REPORT = r; }).catch(function () {});
+  }).then(render).catch(function (e) { if (TOKEN) toast(e.message, true); });
+}
+setInterval(function () { if (TOKEN && D && document.visibilityState === 'visible' && !document.querySelector('dialog[open]') && !isTyping()) load(false); }, 30000);
+function reportPath() { return typeof FILTER.days === 'string' ? '/report?month=' + FILTER.days : '/report?days=' + FILTER.days; }
+function isTyping() { var a = document.activeElement; return a && /INPUT|TEXTAREA|SELECT/.test(a.tagName); }
+
+// ---------- tabs ----------
+function render() {
+  if (!D) return;
+  var toBuy = D.orders.filter(function (o) { return /requested|approved/.test(o.status); }).length;
+  var tabs = [['order', '🛒 Order'], ['requests', '📋 Shopping list', toBuy], ['count', '📦 Stock count'], ['reports', '📊 Reports & AI']];
+  if (isChef()) tabs.push(['settings', '⚙️ Items & team']);
+  if (isMgr() && REPORT && REPORT.alertCount) tabs[3].push(REPORT.alertCount);
+  var nav = $('tabs'); nav.textContent = '';
+  tabs.forEach(function (t) { nav.appendChild(h('button', { class: TAB === t[0] ? 'on' : '', onclick: function () { TAB = t[0]; render(); window.scrollTo(0, 0); } }, t[1], t[2] ? h('b', null, t[2]) : null)); });
+  var m = $('main'); m.textContent = '';
+  ({ order: renderOrder, requests: renderRequests, count: renderCount, reports: renderReports, settings: renderSettings })[TAB](m);
+  renderCart();
+}
+
+// ---------- ORDER ----------
+function renderFresh(m) {
+  var due = D.freshDue || [];
+  if (!due.length) return;
+  var list = h('div', { class: 'list' });
+  due.forEach(function (f) {
+    var it = item(f.item_id);
+    var go = function (result, extra) { api('/fresh', Object.assign({ id: f.id, result: result }, extra || {})).then(function () { toast('Saved ✓'); load(true); }).catch(function (e) { toast(e.message, true); }); };
+    list.appendChild(h('div', { style: 'flex-wrap:wrap' }, h('div', { class: 'grow', style: 'min-width:160px' }, h('div', { class: 'iname' }, it.name), h('div', { class: 'meta' }, fmtQ(f.received_qty) + ' ' + it.unit + ' bought ' + ago(f.received_at) + (it.shelf_days ? ' · keeps ~' + fmtQ(it.shelf_days) + ' days' : ''))),
+      h('button', { class: 'sm ok', onclick: function () { go('good'); } }, 'Still good'),
+      h('button', { class: 'sm', onclick: function () { go('used'); } }, 'All used'),
+      h('button', { class: 'sm bad', onclick: function () {
+        var q = h('input', { type: 'number', inputmode: 'decimal', step: 'any', min: '0', value: f.received_qty });
+        openDlg(h('div', null, h('h2', { class: 'gold-t', style: 'margin:0 0 8px' }, 'Thrown out: ' + it.name), h('label', { class: 'f' }, 'How much was thrown out? (' + it.unit + ')', q), h('p', { class: 'small muted' }, 'This is counted as waste in the month-end cost report.'),
+          h('div', { class: 'row' }, h('button', { class: 'grow', onclick: closeDlg }, 'Back'), h('button', { class: 'bad grow', onclick: function () { closeDlg(); go('waste', { waste_qty: Number(q.value) }); } }, 'Save as waste'))));
+      } }, 'Thrown out')));
+  });
+  m.appendChild(h('div', { class: 'card', style: 'border-color:var(--amber)' }, h('h2', null, '🧊 Check if still good'), h('div', { class: 'small muted' }, 'These were bought a while ago and are near the end of their shelf life. Please look and tap one.'), list));
+}
+function renderOrder(m) {
+  renderFresh(m);
+  var active = D.items.filter(function (i) { return i.active; });
+  if (!active.length) {
+    m.appendChild(h('div', { class: 'card' }, h('h2', null, 'No items yet'),
+      h('p', { class: 'muted' }, isMgr() ? 'Go to Items & team to add your kitchen items, or load the starter list for a Punjabi + Desi Chinese kitchen.' : 'Ask the manager to add the kitchen items first.'),
+      isChef() ? h('button', { class: 'gold', onclick: function () { TAB = 'settings'; render(); } }, 'Go to Items & team') : null));
+    return;
+  }
+  if (D.ai) {
+    var ta = h('textarea', { placeholder: 'Type it like you say it — e.g. "pyaz 20 kg, paneer 5 kilo, 2 dabba cream, dhaniya 4 bunch"' });
+    var btn = h('button', { class: 'gold', onclick: function () {
+      if (!ta.value.trim()) return; btn.disabled = true; btn.textContent = 'Reading…';
+      api('/ai/parse', { text: ta.value }).then(function (j) {
+        j.lines.forEach(function (l) { addCart(l.item_id, l.qty, l.note); });
+        var msg = j.lines.length ? 'Added ' + j.lines.length + ' item(s) to your list' : 'Nothing matched your items';
+        toast(msg); ta.value = '';
+        if (j.unknown.length) m.insertBefore(h('div', { class: 'card' }, h('b', null, 'Not in the item list: '), j.unknown.join(', '), h('div', { class: 'small muted' }, 'Ask Chef Akash to add them in Items & team.')), m.children[1] || null);
+      }).catch(function (e) { toast(e.message, true); }).then(function () { btn.disabled = false; btn.textContent = '✨ Fill my list'; });
+    } }, '✨ Fill my list');
+    m.appendChild(h('div', { class: 'card ai' }, h('h2', null, '✨ Quick order with AI'), h('div', { class: 'small muted', style: 'margin-bottom:8px' }, 'English, Hindi or Gujarati — any mix. Check the list before sending.'), ta, h('div', { class: 'row', style: 'margin-top:8px;justify-content:flex-end' }, btn)));
+  }
+  if (REPORT && REPORT.suggestions.length) {
+    var sugg = h('div', { class: 'list' });
+    REPORT.suggestions.slice(0, 8).forEach(function (s) {
+      sugg.appendChild(h('div', null, h('div', { class: 'grow' }, h('div', { class: 'iname' }, s.name), h('div', { class: 'meta' }, 'About ' + fmtQ(s.est_on_hand) + ' ' + s.unit + ' left · ' + s.why)),
+        h('button', { class: 'sm', onclick: function () { addCart(s.item_id, s.suggest_qty, 'suggested'); toast('Added ' + s.name); } }, '+ ' + fmtQ(s.suggest_qty) + ' ' + s.unit)));
+    });
+    m.appendChild(h('div', { class: 'card' }, h('h2', null, '⚠️ Running low (from stock counts)'), sugg));
+  }
+  var cats = ['All'].concat(Array.from(new Set(active.map(function (i) { return i.category || 'Other'; }))));
+  var search = h('input', { type: 'search', placeholder: 'Search items…', value: FILTER.q, oninput: function () { FILTER.q = search.value; drawList(); } });
+  var chips = h('div', { class: 'chips' });
+  cats.forEach(function (c) { chips.appendChild(h('button', { class: 'chip' + (FILTER.cat === c ? ' on' : ''), onclick: function () { FILTER.cat = c; render(); } }, c)); });
+  var list = h('div', { class: 'list' });
+  m.appendChild(h('div', { class: 'card' }, h('h2', null, 'Pick items'), search, chips, list));
+  function drawList() {
+    list.textContent = '';
+    var q = FILTER.q.toLowerCase();
+    var shown = active.filter(function (i) { return (FILTER.cat === 'All' || (i.category || 'Other') === FILTER.cat) && (!q || i.name.toLowerCase().indexOf(q) >= 0); });
+    if (!shown.length) list.appendChild(h('div', { class: 'empty' }, 'No items match.'));
+    shown.forEach(function (i) {
+      var lo = lastOrdered(i.id), lc = lastCount(i.id), open = D.orders.filter(function (o) { return o.item_id === i.id && /requested|approved|ordered/.test(o.status); });
+      var meta = ['Last ordered ' + ago(lo)];
+      if (lc) meta.push('counted ' + fmtQ(lc.qty) + ' ' + i.unit + ' ' + ago(lc.counted_at));
+      if (open.length) meta.push('⏳ ' + open.reduce(function (s, o) { return s + o.qty; }, 0) + ' ' + i.unit + ' already ' + open[0].status);
+      var inCart = CART.find(function (c) { return c.item_id === i.id; });
+      list.appendChild(h('div', null,
+        h('div', { class: 'grow', onclick: function () { showHistory(i.id); }, style: 'cursor:pointer' }, h('div', { class: 'iname' }, i.name, h('span', { class: 'muted small' }, ' · ' + i.unit)), h('div', { class: 'meta' + (open.length ? ' gold-t' : '') }, meta.join(' · '))),
+        inCart ? h('span', { class: 'gold-t', style: 'font-weight:700' }, fmtQ(inCart.qty) + ' ' + i.unit) : null,
+        h('button', { class: 'sm' + (inCart ? '' : ' gold'), onclick: function () { askQty(i, inCart ? inCart.qty : '', function (q) { addCart(i.id, q, null, true); }); } }, inCart ? 'Change' : '+ Add')));
+    });
+  }
+  drawList();
+}
+function askQty(i, cur, cb) {
+  var inp = h('input', { type: 'number', inputmode: 'decimal', min: '0', step: 'any', value: cur, class: 'qty', style: 'width:100%;font-size:22px' });
+  var quick = h('div', { class: 'row wrap', style: 'margin:10px 0' });
+  [1, 2, 5, 10, 20].forEach(function (n) { quick.appendChild(h('button', { class: 'sm', onclick: function () { inp.value = n; } }, n)); });
+  openDlg(h('div', null, h('h2', { class: 'gold-t', style: 'margin:0 0 4px' }, i.name), h('div', { class: 'muted', style: 'margin-bottom:10px' }, 'How much? (' + i.unit + ')'), inp, quick,
+    h('div', { class: 'row' }, h('button', { class: 'grow', onclick: closeDlg }, 'Cancel'), h('button', { class: 'gold grow', onclick: function () { var q = Number(inp.value); if (!(q > 0)) { toast('Enter a number', true); return; } closeDlg(); cb(q); } }, 'OK'))));
+  setTimeout(function () { inp.focus(); inp.select(); }, 50);
+}
+function addCart(id, qty, note, replace) {
+  var c = CART.find(function (x) { return x.item_id === id; });
+  if (c) { c.qty = replace ? qty : c.qty + qty; if (note) c.note = note; } else CART.push({ item_id: id, qty: qty, note: note || '' });
+  if (TAB === 'order') render(); else renderCart();
+}
+function renderCart() {
+  var bar = $('cart');
+  if (!CART.length || !D) { bar.classList.add('hide'); return; }
+  bar.classList.remove('hide');
+  $('cartN').textContent = CART.length + ' item' + (CART.length > 1 ? 's' : '');
+  $('cartList').textContent = CART.map(function (c) { return item(c.item_id).name; }).join(', ');
+}
+$('cartView').onclick = reviewCart;
+$('cartSend').onclick = reviewCart;
+function reviewCart() {
+  var body = h('div');
+  function draw() {
+    body.textContent = '';
+    body.appendChild(h('h2', { class: 'gold-t', style: 'margin:0 0 10px' }, 'Your supply request'));
+    var list = h('div', { class: 'list' });
+    CART.forEach(function (c, idx) {
+      var it = item(c.item_id);
+      var q = h('input', { type: 'number', inputmode: 'decimal', step: 'any', min: '0', value: c.qty, class: 'qty', oninput: function () { c.qty = Number(q.value); } });
+      var n = h('input', { placeholder: 'note (brand, urgent…)', value: c.note || '', oninput: function () { c.note = n.value; } });
+      list.appendChild(h('div', { style: 'flex-wrap:wrap' }, h('div', { class: 'grow' }, h('div', { class: 'iname' }, it.name), h('div', { class: 'meta' }, it.unit)), q,
+        h('button', { class: 'sm bad', onclick: function () { CART.splice(idx, 1); renderCart(); if (!CART.length) closeDlg(); else draw(); } }, '✕'), h('div', { style: 'flex-basis:100%' }, n)));
+    });
+    body.appendChild(list);
+    body.appendChild(h('p', { class: 'small muted' }, 'This goes straight onto Chef Akash\'s shopping list — even while he is already at the store.'));
+    var send = h('button', { class: 'gold grow', onclick: function () {
+      var lines = CART.filter(function (c) { return c.qty > 0; });
+      if (!lines.length) { toast('Enter quantities', true); return; }
+      send.disabled = true; send.textContent = 'Sending…';
+      api('/order', { lines: lines }).then(function (j) { toast('Sent ✓ ' + j.added + ' item(s)'); CART = []; closeDlg(); TAB = 'requests'; load(true); })
+        .catch(function (e) { toast(e.message, true); send.disabled = false; send.textContent = 'Send request'; });
+    } }, 'Send request');
+    body.appendChild(h('div', { class: 'row' }, h('button', { class: 'grow', onclick: closeDlg }, 'Keep adding'), send));
+  }
+  draw(); openDlg(body);
+}
+
+// ---------- REQUESTS ----------
+function renderRequests(m) {
+  var filters = [['tobuy', 'To buy'], ['ordered', 'Ordered (delivery coming)'], ['received', 'Bought / received'], ['all', 'All (3 weeks)']];
+  if (FILTER.reqs === 'open') FILTER.reqs = 'tobuy';
+  var chips = h('div', { class: 'chips' });
+  filters.forEach(function (f) {
+    var n = D.orders.filter(function (o) { return matchF(o, f[0]); }).length;
+    chips.appendChild(h('button', { class: 'chip' + (FILTER.reqs === f[0] ? ' on' : ''), onclick: function () { FILTER.reqs = f[0]; render(); } }, f[1] + (n ? ' (' + n + ')' : '')));
+  });
+  m.appendChild(chips);
+  var approved = D.orders.filter(function (o) { return /requested|approved/.test(o.status); });
+  if (FILTER.reqs === 'tobuy') m.appendChild(h('p', { class: 'small muted', style: 'margin:0 0 8px' }, 'Live list — new requests from Ali, Prem, Sucha or Akash show up here automatically. Tap ✓ Bought when it\'s in the cart.'));
+  if (isChef() && approved.length) m.appendChild(h('div', { class: 'card' }, h('div', { class: 'row wrap' }, h('div', { class: 'grow' }, h('b', null, approved.length + ' item(s) to buy. '), h('span', { class: 'muted small' }, 'One clean list per supplier — to text the supplier or take shopping.')), h('button', { class: 'gold', onclick: supplierLists }, '📋 Shopping list by supplier'))));
+  var rows = D.orders.filter(function (o) { return matchF(o, FILTER.reqs); });
+  if (!rows.length) { m.appendChild(h('div', { class: 'empty' }, 'Nothing here.')); return; }
+  rows.forEach(function (o) { m.appendChild(orderCard(o)); });
+}
+function matchF(o, f) { return f === 'all' ? true : f === 'tobuy' ? /requested|approved/.test(o.status) : o.status === f; }
+function orderCard(o) {
+  var it = item(o.item_id), acts = h('div', { class: 'acts' });
+  var lines = [h('div', { class: 'meta' }, 'Asked by ' + user(o.created_by) + ' · ' + when(o.created_at))];
+  if (o.approved_by && o.status !== 'requested') lines.push(h('div', { class: 'meta' }, 'Approved by ' + user(o.approved_by) + ' · ' + when(o.approved_at)));
+  if (o.ordered_at) lines.push(h('div', { class: 'meta' }, 'Bought/ordered by ' + user(o.ordered_by) + (sup(o.supplier_id || it.supplier_id) ? ' from ' + sup(o.supplier_id || it.supplier_id) : '') + ' · ' + when(o.ordered_at)));
+  if (o.received_at) lines.push(h('div', { class: 'meta' }, 'Received ' + fmtQ(o.received_qty) + ' ' + it.unit + (o.unit_price != null ? ' @ ' + money(o.unit_price) + ' = ' + money(o.unit_price * o.received_qty) : ' (no price)') + ' by ' + user(o.received_by) + ' · ' + when(o.received_at)));
+  if (o.note) lines.push(h('div', { class: 'meta gold-t' }, '📝 ' + o.note));
+  var act = function (action, extra) { return api('/order/update', Object.assign({ id: o.id, action: action }, extra || {})).then(function () { toast('Updated ✓'); load(true); }).catch(function (e) { toast(e.message, true); }); };
+  if (/requested|approved/.test(o.status) && isChef()) {
+    acts.appendChild(h('button', { class: 'ok', onclick: function () { receive(o, act, true); } }, '✓ Bought'));
+    acts.appendChild(h('button', { class: 'sm', onclick: function () { markOrdered(o, act); } }, 'Ordered for delivery'));
+  }
+  if (o.status === 'ordered' || (o.status === 'approved' && !isChef())) acts.appendChild(h('button', { class: 'ok', onclick: function () { receive(o, act); } }, '📦 Delivery arrived'));
+  if (/requested|approved|ordered/.test(o.status) && (isChef() || o.created_by === D.me.id)) acts.appendChild(h('button', { class: 'bad', onclick: function () { if (confirm('Cancel ' + it.name + '?')) act('cancel'); } }, 'Cancel'));
+  return h('div', { class: 'ocard' },
+    h('div', { class: 'row' }, h('div', { class: 'grow' }, h('span', { class: 'iname', style: 'font-size:18px' }, it.name), ' ', h('span', { class: 'gold-t', style: 'font-weight:800' }, fmtQ(o.qty) + ' ' + it.unit)), h('span', { class: 'st ' + o.status }, o.status === 'approved' ? 'to buy' : o.status)),
+    lines, acts.children.length ? acts : null);
+}
+function markOrdered(o, act) {
+  var it = item(o.item_id);
+  var sel = h('select', null, h('option', { value: '' }, '— supplier —'), D.suppliers.filter(function (s) { return s.active; }).map(function (s) { return h('option', { value: s.id }, s.name); }));
+  sel.value = o.supplier_id || it.supplier_id || '';
+  openDlg(h('div', null, h('h2', { class: 'gold-t', style: 'margin:0 0 8px' }, 'Ordered for delivery: ' + it.name + ' ' + fmtQ(o.qty) + ' ' + it.unit), h('label', { class: 'f' }, 'From which supplier?', sel),
+    h('div', { class: 'row' }, h('button', { class: 'grow', onclick: closeDlg }, 'Back'), h('button', { class: 'gold grow', onclick: function () { closeDlg(); act('ordered', { supplier_id: sel.value || null }); } }, 'Save'))));
+}
+function receive(o, act, bought) {
+  var it = item(o.item_id);
+  var ss = h('select', null, h('option', { value: '' }, '— store / supplier —'), D.suppliers.filter(function (s) { return s.active; }).map(function (s) { return h('option', { value: s.id }, s.name); }));
+  ss.value = o.supplier_id || it.supplier_id || '';
+  var q = h('input', { type: 'number', inputmode: 'decimal', step: 'any', min: '0', value: o.qty });
+  var p = h('input', { type: 'number', inputmode: 'decimal', step: 'any', min: '0', value: it.last_price != null ? it.last_price : '', placeholder: 'from the bill' });
+  openDlg(h('div', null, h('h2', { class: 'gold-t', style: 'margin:0 0 8px' }, (bought ? 'Bought: ' : 'Delivery arrived: ') + it.name),
+    h('div', { class: 'grid2' }, h('label', { class: 'f' }, (bought ? 'Qty bought' : 'Qty received') + ' (' + it.unit + ')', q), h('label', { class: 'f' }, 'Price per ' + it.unit + ' ($)', p)),
+    h('label', { class: 'f' }, 'Where from?', ss),
+    h('p', { class: 'small muted' }, 'The price builds your food-cost reports. Leave it empty if you don\'t know — the manager can fix it later.'),
+    h('div', { class: 'row' }, h('button', { class: 'grow', onclick: closeDlg }, 'Back'), h('button', { class: 'ok grow', onclick: function () { closeDlg(); act('receive', { received_qty: Number(q.value), unit_price: p.value === '' ? null : Number(p.value), supplier_id: ss.value || null }); } }, 'Save'))));
+}
+function supplierLists() {
+  var groups = {};
+  D.orders.filter(function (o) { return /requested|approved/.test(o.status); }).forEach(function (o) { var it = item(o.item_id), s = sup(o.supplier_id || it.supplier_id) || 'No supplier set'; (groups[s] = groups[s] || []).push(o); });
+  var body = h('div', null, h('h2', { class: 'gold-t', style: 'margin:0 0 6px' }, 'Order lists by supplier'), h('p', { class: 'small muted' }, 'Copy and text it to the supplier, or use it while shopping. Tap ✓ Bought on each item in the list as you get it (with the price) — that builds the cost report.'));
+  Object.keys(groups).forEach(function (s) {
+    var os = groups[s], d = new Date().toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+    var text = 'Videsi Bar & Grill — order ' + d + '\n' + os.map(function (o) { var it = item(o.item_id); return '• ' + it.name + ' — ' + fmtQ(o.qty) + ' ' + it.unit + (o.note ? ' (' + o.note + ')' : ''); }).join('\n') + '\nDeliver to 146 King St W, Kitchener. Thank you!';
+    var ta = h('textarea', { readonly: true, rows: Math.min(10, os.length + 3) }); ta.value = text;
+    var supObj = D.suppliers.find(function (x) { return x.name === s; });
+    body.appendChild(h('div', { class: 'card' }, h('div', { class: 'row' }, h('b', { class: 'grow' }, s), supObj && supObj.phone ? h('span', { class: 'small muted' }, supObj.phone) : null), ta,
+      h('div', { class: 'row wrap', style: 'margin-top:8px' },
+        h('button', { class: 'sm grow', onclick: function () { (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { toast('Copied'); }, function () { ta.select(); document.execCommand('copy'); toast('Copied'); }); } }, 'Copy'),
+        navigator.share ? h('button', { class: 'sm grow', onclick: function () { navigator.share({ text: text }).catch(function () {}); } }, 'Share') : null,
+        h('button', { class: 'sm gold grow', onclick: function (ev) { ev.target.disabled = true; Promise.all(os.map(function (o) { return api('/order/update', { id: o.id, action: 'ordered', supplier_id: supObj ? supObj.id : null }); })).then(function () { toast('Marked ordered ✓'); closeDlg(); load(true); }).catch(function (e) { toast(e.message, true); ev.target.disabled = false; }); } }, 'Sent to supplier — mark all ordered'))));
+  });
+  body.appendChild(h('button', { style: 'width:100%', onclick: closeDlg }, 'Close'));
+  openDlg(body);
+}
+
+// ---------- STOCK COUNT ----------
+function renderCount(m) {
+  var active = D.items.filter(function (i) { return i.active; });
+  m.appendChild(h('div', { class: 'card' }, h('h2', null, 'Daily stock count'), h('p', { class: 'muted small', style: 'margin:0' }, 'Count what is on the shelf, walk-in and freezer. You don\'t need to count everything every day — the important items (meat, paneer, dairy, onion, oil) daily are enough. These counts teach the system how fast you use each item.')));
+  var vals = {};
+  var cats = Array.from(new Set(active.map(function (i) { return i.category || 'Other'; })));
+  cats.forEach(function (c) {
+    var list = h('div', { class: 'list' });
+    active.filter(function (i) { return (i.category || 'Other') === c; }).forEach(function (i) {
+      var lc = lastCount(i.id);
+      var inp = h('input', { type: 'number', inputmode: 'decimal', step: 'any', min: '0', class: 'qty', placeholder: lc ? fmtQ(lc.qty) : '—', oninput: function () { vals[i.id] = inp.value; } });
+      list.appendChild(h('div', null, h('div', { class: 'grow' }, h('div', { class: 'iname' }, i.name), h('div', { class: 'meta' }, lc ? 'Last: ' + fmtQ(lc.qty) + ' ' + i.unit + ' · ' + ago(lc.counted_at) + ' by ' + user(lc.counted_by) : 'Never counted')), inp, h('span', { class: 'muted small', style: 'width:44px' }, i.unit)));
+    });
+    m.appendChild(h('div', { class: 'card' }, h('h2', null, c), list));
+  });
+  var save = h('button', { class: 'gold big', onclick: function () {
+    var lines = Object.keys(vals).filter(function (k) { return vals[k] !== ''; }).map(function (k) { return { item_id: Number(k), qty: Number(vals[k]) }; });
+    if (!lines.length) { toast('Enter at least one count', true); return; }
+    save.disabled = true;
+    api('/count', { lines: lines }).then(function (j) { toast('Saved ' + j.saved + ' counts ✓'); load(true); }).catch(function (e) { toast(e.message, true); save.disabled = false; });
+  } }, 'Save counts');
+  m.appendChild(save);
+}
+
+// ---------- REPORTS & AI ----------
+function renderReports(m) {
+  if (D.ai) {
+    var q = h('input', { placeholder: 'Ask anything — "what is running low?", "paneer ka kharcha is mahine?"' });
+    var out = h('div');
+    var ask = h('button', { class: 'gold', onclick: function () {
+      if (!q.value.trim()) return; ask.disabled = true; out.textContent = ''; out.appendChild(h('div', { class: 'answer muted' }, 'Thinking…'));
+      api('/ai/ask', { question: q.value }).then(function (j) { out.textContent = ''; out.appendChild(h('div', { class: 'answer' }, j.answer)); })
+        .catch(function (e) { out.textContent = ''; out.appendChild(h('div', { class: 'answer low' }, e.message)); }).then(function () { ask.disabled = false; });
+    } }, 'Ask');
+    q.addEventListener('keydown', function (e) { if (e.key === 'Enter') ask.click(); });
+    var ex = h('div', { class: 'chips' });
+    ['What should we order today?', 'What did we spend most on this month?', 'Which items have not been counted?'].forEach(function (t) { ex.appendChild(h('button', { class: 'chip', onclick: function () { q.value = t; ask.click(); } }, t)); });
+    m.appendChild(h('div', { class: 'card ai' }, h('h2', null, '✨ Ask the kitchen assistant'), h('div', { class: 'row' }, h('div', { class: 'grow' }, q), ask), ex, out));
+  }
+  var per = h('div', { class: 'chips' });
+  var nowD = new Date(), thisM = nowD.getFullYear() + '-' + String(nowD.getMonth() + 1).padStart(2, '0'), pd = new Date(nowD.getFullYear(), nowD.getMonth() - 1, 1), lastM = pd.getFullYear() + '-' + String(pd.getMonth() + 1).padStart(2, '0');
+  [[thisM, 'This month'], [lastM, 'Last month'], [7, 'Last 7 days'], [30, 'Last 30 days'], [90, 'Last 90 days']].forEach(function (x) {
+    per.appendChild(h('button', { class: 'chip' + (FILTER.days === x[0] ? ' on' : ''), onclick: function () { FILTER.days = x[0]; api(reportPath()).then(function (r) { REPORT = r; render(); }); } }, x[1]));
+  });
+  m.appendChild(per);
+  if (!REPORT) { m.appendChild(h('div', { class: 'empty' }, 'Loading…')); return; }
+  var R = REPORT;
+  if (isMgr()) {
+    var al = h('div', { class: 'list' });
+    (R.alerts || []).forEach(function (a) {
+      al.appendChild(h('div', { style: 'cursor:pointer', onclick: function () { showHistory(a.item_id); } }, h('div', { class: 'grow' },
+        h('div', { class: 'iname' + (a.type === 'missing' ? ' low' : '') }, (a.type === 'missing' ? '🚨 ' : a.type === 'short' ? '📦 ' : '❓ ') + a.name),
+        h('div', { class: 'small' }, a.text),
+        h('div', { class: 'meta' }, when(a.at) + ' · ' + (a.type === 'short' ? 'received by ' + user(a.counted_by) : 'counted by ' + user(a.counted_by) + (a.prev_by && a.prev_by !== a.counted_by ? ' (before: ' + user(a.prev_by) + ')' : ''))))));
+    });
+    if (!(R.alerts || []).length) al.appendChild(h('div', { class: 'empty' }, 'Nothing unusual found. (Needs a few stock counts per item to learn normal use.)'));
+    m.appendChild(h('div', { class: 'card', style: 'border-color:' + (R.alertCount ? 'var(--red)' : 'var(--line)') }, h('h2', null, '🚨 Missing stock watch — GM only'),
+      h('p', { class: 'small muted', style: 'margin-top:0' }, 'Compares each stock count with what was bought and the item\'s normal daily use. A warning means "look into it" — it can also be a busy day, a catering order, or a count / purchase that wasn\'t entered. Only managers see this.'), al));
+  }
+  m.appendChild(h('div', { class: 'card' }, h('h2', null, 'Kitchen spend'), h('div', { style: 'font-size:30px;font-weight:800' }, money(R.total)),
+    h('div', { class: 'small muted' }, R.label + ' · bought supplies with a price. ≈ ' + money(R.total / R.days) + ' per day.' + (R.unpriced ? ' ' + R.unpriced + ' purchases have no price yet.' : '')),
+    h('div', { style: 'margin-top:6px' }, 'Thrown out (waste): ', h('b', { class: R.wasteTotal ? 'low' : '' }, money(R.wasteTotal))),
+    h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'sm', onclick: exportCsv }, '⬇ Download all orders (Excel / CSV)'))));
+  function bars(title, rows, key) {
+    var max = rows.reduce(function (a, r) { return Math.max(a, r.total); }, 0) || 1, box = h('div');
+    if (!rows.length) box.appendChild(h('div', { class: 'empty' }, 'No priced deliveries yet.'));
+    rows.slice(0, 10).forEach(function (r) { box.appendChild(h('div', { style: 'margin:8px 0' }, h('div', { class: 'row' }, h('span', { class: 'grow' }, r[key || 'name']), h('b', null, money(r.total))), h('div', { class: 'bar' }, h('i', { style: 'width:' + Math.max(2, r.total / max * 100) + '%' })))); });
+    return h('div', { class: 'card' }, h('h2', null, title), box);
+  }
+  if (R.waste.length) { var wl = h('div', { class: 'list' }); R.waste.forEach(function (w) { wl.appendChild(h('div', null, h('div', { class: 'grow' }, w.name + ' — ' + fmtQ(w.qty) + ' ' + w.unit, h('div', { class: 'meta' }, when(w.at))), h('b', { class: 'low' }, money(w.cost)))); }); m.appendChild(h('div', { class: 'card' }, h('h2', null, '🗑 Waste'), wl)); }
+  m.appendChild(bars('By category', R.byCategory));
+  m.appendChild(bars('By supplier', R.bySupplier));
+  m.appendChild(bars('Top items', R.byItem));
+  if (R.byWeek.length > 1) m.appendChild(bars('By week (starting Monday)', R.byWeek.slice().reverse(), 'week'));
+  var rows = R.stock.slice().sort(function (a, b) { return (a.days_left == null) - (b.days_left == null) || (a.days_left || 0) - (b.days_left || 0); });
+  var tb = h('tbody');
+  rows.forEach(function (s) {
+    tb.appendChild(h('tr', { onclick: function () { showHistory(s.item_id); }, style: 'cursor:pointer' }, h('td', null, s.name, h('div', { class: 'meta' }, s.unit)),
+      h('td', { class: 'n' }, fmtQ(s.est_on_hand)), h('td', { class: 'n' }, fmtQ(s.avg_daily_use)), h('td', { class: 'n' + (s.days_left != null && s.days_left < 3 ? ' low' : '') }, fmtQ(s.days_left)),
+      h('td', { class: 'n hidem' }, s.daily_cost == null ? '—' : money(s.daily_cost)), h('td', { class: 'n hidem' }, s.last_count_at ? ago(s.last_count_at) : 'never')));
+  });
+  m.appendChild(h('div', { class: 'card' }, h('h2', null, 'Stock & usage'), h('p', { class: 'small muted', style: 'margin-top:0' }, 'Usage = last count + deliveries − next count. It gets accurate after a week of counts. Tap an item for its history.'),
+    h('div', { class: 'tw' }, h('table', null, h('thead', null, h('tr', null, h('th', null, 'Item'), h('th', { class: 'n' }, 'On hand ≈'), h('th', { class: 'n' }, 'Use / day'), h('th', { class: 'n' }, 'Days left'), h('th', { class: 'n hidem' }, 'Cost / day'), h('th', { class: 'n hidem' }, 'Counted'))), tb))));
+}
+function exportCsv() {
+  api('/export?days=3650', null, true).then(function (r) { return r.blob(); }).then(function (b) {
+    var a = h('a', { href: URL.createObjectURL(b), download: 'videsi-kitchen-orders.csv' }); document.body.appendChild(a); a.click(); a.remove();
+  }).catch(function (e) { toast(e.message, true); });
+}
+function showHistory(id) {
+  var it = item(id);
+  api('/history?item=' + id).then(function (j) {
+    var s = stockOf(id);
+    var ol = h('div', { class: 'list' });
+    j.orders.slice(0, 15).forEach(function (o) { ol.appendChild(h('div', null, h('div', { class: 'grow' }, fmtQ(o.qty) + ' ' + it.unit + ' — ' + user(o.created_by), h('div', { class: 'meta' }, when(o.created_at) + (o.unit_price != null ? ' · ' + money(o.unit_price) + '/' + it.unit : ''))), h('span', { class: 'st ' + o.status }, o.status))); });
+    if (!j.orders.length) ol.appendChild(h('div', { class: 'empty' }, 'Never ordered.'));
+    var cl = h('div', { class: 'list' });
+    j.counts.slice(0, 10).forEach(function (c) { cl.appendChild(h('div', null, h('div', { class: 'grow' }, fmtQ(c.qty) + ' ' + it.unit), h('span', { class: 'meta' }, when(c.counted_at) + ' · ' + user(c.counted_by)))); });
+    if (!j.counts.length) cl.appendChild(h('div', { class: 'empty' }, 'Never counted.'));
+    openDlg(h('div', null, h('h2', { class: 'gold-t', style: 'margin:0 0 4px' }, it.name),
+      h('div', { class: 'muted small' }, (sup(it.supplier_id) ? 'Supplier: ' + sup(it.supplier_id) + ' · ' : '') + (it.last_price != null ? 'Last price ' + money(it.last_price) + '/' + it.unit : 'No price yet') + (s && s.avg_daily_use != null ? ' · uses ~' + fmtQ(s.avg_daily_use) + ' ' + it.unit + '/day' : '')),
+      h('h3', null, 'Orders'), ol, h('h3', null, 'Stock counts'), cl,
+      h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'grow', onclick: closeDlg }, 'Close'), it.active ? h('button', { class: 'gold grow', onclick: function () { closeDlg(); askQty(it, '', function (q) { addCart(id, q, null, true); }); } }, '+ Order') : null)));
+  }).catch(function (e) { toast(e.message, true); });
+}
+
+// ---------- SETTINGS ----------
+function renderSettings(m) {
+  if (!D.items.length && isMgr()) m.appendChild(h('div', { class: 'card ai' }, h('h2', null, 'Start fast'), h('p', { class: 'muted' }, 'Load about 80 common items for a Punjabi + Desi Chinese kitchen (veg, dairy, meat, dry goods, spices, sauces, packaging). Then edit units, suppliers and par levels.'),
+    h('button', { class: 'gold', onclick: function (e) { e.target.disabled = true; api('/admin/starter', {}).then(function (j) { toast('Added ' + j.added + ' items'); load(true); }).catch(function (er) { toast(er.message, true); e.target.disabled = false; }); } }, 'Load starter list')));
+
+  if (isMgr()) {
+    var tl = h('div', { class: 'list' });
+    D.users.forEach(function (u) { tl.appendChild(h('div', null, h('div', { class: 'grow' }, h('div', { class: 'iname' + (u.active ? '' : ' muted') }, u.name + (u.active ? '' : ' (off)')), h('div', { class: 'meta' }, roleName(u.role))), u.owner ? h('button', { class: 'sm', onclick: function () { form('Your name', [{ key: 'name', label: 'Name shown in the app', value: u.name }], function (v) { return api('/admin/user', { id: u.id, name: v.name }); }); } }, 'Rename') : h('button', { class: 'sm', onclick: function () { editUser(u); } }, 'Edit'))); });
+    m.appendChild(h('div', { class: 'card' }, h('div', { class: 'row' }, h('h2', { class: 'grow' }, 'Team & PINs'), h('button', { class: 'sm gold', onclick: function () { editUser(null); } }, '+ Add person')),
+      h('p', { class: 'small muted', style: 'margin-top:0' }, 'Each cook gets their own PIN so every request shows who asked. Suggested: Akash = Executive chef (approves, buys, edits items). Ali, Prem and Sucha = Cook.'), tl));
+  }
+  var sl = h('div', { class: 'list' });
+  D.suppliers.forEach(function (s) { sl.appendChild(h('div', null, h('div', { class: 'grow' }, h('div', { class: 'iname' + (s.active ? '' : ' muted') }, s.name), h('div', { class: 'meta' }, [s.phone, s.email].filter(Boolean).join(' · ') || '—')), h('button', { class: 'sm', onclick: function () { editSupplier(s); } }, 'Edit'))); });
+  if (!D.suppliers.length) sl.appendChild(h('div', { class: 'empty' }, 'No suppliers yet.'));
+  m.appendChild(h('div', { class: 'card' }, h('div', { class: 'row' }, h('h2', { class: 'grow' }, 'Suppliers'), h('button', { class: 'sm gold', onclick: function () { editSupplier(null); } }, '+ Add supplier')), sl));
+
+  var q = h('input', { type: 'search', placeholder: 'Search items…', value: FILTER.q, oninput: function () { FILTER.q = q.value; draw(); } });
+  var il = h('div', { class: 'list' });
+  function draw() {
+    il.textContent = '';
+    D.items.filter(function (i) { return !FILTER.q || i.name.toLowerCase().indexOf(FILTER.q.toLowerCase()) >= 0; }).forEach(function (i) {
+      il.appendChild(h('div', null, h('div', { class: 'grow' }, h('div', { class: 'iname' + (i.active ? '' : ' muted') }, i.name + (i.active ? '' : ' (off)')),
+        h('div', { class: 'meta' }, [i.category, i.unit, sup(i.supplier_id) || 'no supplier', i.par ? 'par ' + fmtQ(i.par) : null, i.shelf_days ? 'keeps ' + fmtQ(i.shelf_days) + 'd' : null, i.last_price != null ? money(i.last_price) : null].filter(Boolean).join(' · '))), h('button', { class: 'sm', onclick: function () { editItem(i); } }, 'Edit')));
+    });
+  }
+  draw();
+  m.appendChild(h('div', { class: 'card' }, h('div', { class: 'row' }, h('h2', { class: 'grow' }, 'Items (' + D.items.length + ')'), h('button', { class: 'sm gold', onclick: function () { editItem(null); } }, '+ Add item')),
+    h('p', { class: 'small muted', style: 'margin-top:0' }, '"Par" = the minimum you always want on hand. "Keeps" = shelf life in days: the app reminds cooks to check freshness 1 day before.'), q, il));
+}
+function form(title, fields, onSave, onDelete) {
+  var inputs = {}, body = h('div', null, h('h2', { class: 'gold-t', style: 'margin:0 0 10px' }, title));
+  fields.forEach(function (f) {
+    var inp;
+    if (f.options) { inp = h('select', null, f.options.map(function (o) { return h('option', { value: o[0] }, o[1]); })); inp.value = f.value == null ? '' : f.value; }
+    else if (f.type === 'checkbox') inp = h('input', { type: 'checkbox', checked: f.value, style: 'width:auto' });
+    else inp = h('input', { type: f.type || 'text', value: f.value == null ? '' : f.value, placeholder: f.ph || '', inputmode: f.mode || null, step: f.type === 'number' ? 'any' : null, list: f.list || null });
+    inputs[f.key] = inp;
+    body.appendChild(f.type === 'checkbox' ? h('label', { class: 'f row' }, inp, ' ' + f.label) : h('label', { class: 'f' }, f.label, inp));
+  });
+  var save = h('button', { class: 'gold grow', onclick: function () {
+    var v = {}; Object.keys(inputs).forEach(function (k) { v[k] = inputs[k].type === 'checkbox' ? inputs[k].checked : inputs[k].value; });
+    save.disabled = true; onSave(v).then(function () { toast('Saved ✓'); closeDlg(); load(true); }).catch(function (e) { toast(e.message, true); save.disabled = false; });
+  } }, 'Save');
+  body.appendChild(h('div', { class: 'row', style: 'margin-top:6px' }, h('button', { class: 'grow', onclick: closeDlg }, 'Cancel'), save));
+  openDlg(body);
+}
+function editUser(u) {
+  form(u ? 'Edit ' + u.name : 'Add person', [
+    { key: 'name', label: 'Name', value: u && u.name, ph: 'e.g. Mr Ali' },
+    { key: 'role', label: 'Role', value: u ? u.role : 'cook', options: [['cook', 'Cook — request, count, receive'], ['chef', 'Executive chef — also approve, buy, edit items & suppliers'], ['manager', 'Manager — everything + team + missing-stock warnings']] },
+    { key: 'pin', label: u ? 'New PIN (leave empty to keep)' : 'PIN (4–8 digits, only they know it)', type: 'password', mode: 'numeric' },
+    u ? { key: 'active', label: 'Active (untick when someone leaves)', type: 'checkbox', value: !!u.active } : null,
+  ].filter(Boolean), function (v) { return api('/admin/user', Object.assign({ id: u ? u.id : null }, v, { pin: v.pin || null })); });
+}
+function editSupplier(s) {
+  form(s ? 'Edit supplier' : 'Add supplier', [
+    { key: 'name', label: 'Name', value: s && s.name, ph: 'e.g. Restaurant Depot, Sabzi Mandi' },
+    { key: 'phone', label: 'Phone / WhatsApp', value: s && s.phone, type: 'tel' },
+    { key: 'email', label: 'Email', value: s && s.email, type: 'email' },
+    { key: 'notes', label: 'Notes (delivery days, minimum order…)', value: s && s.notes },
+    s ? { key: 'active', label: 'Active', type: 'checkbox', value: !!s.active } : null,
+  ].filter(Boolean), function (v) { return api('/admin/supplier', Object.assign({ id: s ? s.id : null }, v)); });
+}
+function editItem(i) {
+  var cats = Array.from(new Set(D.items.map(function (x) { return x.category; }).filter(Boolean)));
+  var dl = $('catlist') || document.body.appendChild(h('datalist', { id: 'catlist' })); dl.textContent = ''; cats.forEach(function (c) { dl.appendChild(h('option', { value: c })); });
+  form(i ? 'Edit item' : 'Add item', [
+    { key: 'name', label: 'Item name', value: i && i.name },
+    { key: 'category', label: 'Category', value: i ? i.category : '', list: 'catlist' },
+    { key: 'unit', label: 'Unit (kg, L, case, bunch, bag…)', value: i ? i.unit : 'kg' },
+    { key: 'supplier_id', label: 'Usual supplier', value: i ? i.supplier_id : '', options: [['', '— none —']].concat(D.suppliers.map(function (s) { return [s.id, s.name]; })) },
+    { key: 'par', label: 'Par level (minimum to keep)', type: 'number', mode: 'decimal', value: i ? i.par : '' },
+    { key: 'last_price', label: 'Price per unit ($)', type: 'number', mode: 'decimal', value: i ? i.last_price : '' },
+    { key: 'shelf_days', label: 'Stays good for how many days? (empty = no reminder)', type: 'number', mode: 'decimal', value: i ? i.shelf_days : '' },
+    i ? { key: 'active', label: 'Active (untick to hide)', type: 'checkbox', value: !!i.active } : null,
+  ].filter(Boolean), function (v) { return api('/admin/item', Object.assign({ id: i ? i.id : null }, v)); });
+}
+
+// ---------- dialog ----------
+function openDlg(content) { var d = $('dlg'); $('dlgBody').textContent = ''; $('dlgBody').appendChild(content); if (!d.open) d.showModal(); }
+function closeDlg() { var d = $('dlg'); if (d.open) d.close(); }
+$('dlg').addEventListener('click', function (e) { if (e.target === $('dlg')) closeDlg(); });
+
+if (TOKEN) start();
+</script>
+</body></html>

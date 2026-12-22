@@ -1,0 +1,46 @@
+# Videsi Kitchen — supplies & inventory app
+
+`https://videsibarandgrill.com/kitchen.html`. Each person logs in with their own PIN.
+
+**Who does what**
+- **Cooks (Mr Ali, Mr Prem, Mr Sucha):** add what the kitchen needs (tap items, or type it in any words with ✨ AI),
+  do the daily stock count, tap **Delivery arrived** when a supplier delivers, and answer the freshness reminders.
+- **Executive chef (Mr Akash):** sees the live **Shopping list**. New requests show up while he is at the store. He taps
+  **✓ Bought** on each item with the qty and price, or **Ordered for delivery** when he texts a supplier. He also edits items and suppliers.
+- **Manager (Mr Kush, GM):** everything above, plus the team and PINs, month-end costing, and the **🚨 Missing stock watch**.
+  Only managers see that.
+
+**What it tracks automatically**
+- Who asked for what, when it was last bought, from where, and at what price.
+- Daily use per item (from stock counts + purchases), days of stock left, and "running low" suggestions.
+- **Freshness:** every item has a shelf life ("keeps N days"). One day before it runs out, cooks get a
+  **🧊 Check if still good** card: *Still good* (asks again tomorrow), *All used*, or *Thrown out* (costed as waste).
+- **Month-end costing:** spend by category, supplier, item and week, plus waste. **Download** gives every order as an Excel/CSV file.
+- **Missing stock watch (GM only):** when a count shows much more gone than the item's normal daily use, or a count
+  goes *up* with no purchase entered, or a delivery came in short. A warning means *look into it*. It can also be a
+  catering order, a busy day, or a purchase/count that wasn't entered. It gets reliable after about a week of daily counts.
+- **AI** (Claude Haiku, about $0.001 per use, capped at 200 uses/day): quick order in English/Hindi/Gujarati, and
+  "Ask the kitchen assistant" (e.g. *what should we order today?*, *paneer ka kharcha is mahine?*).
+
+## Set up (one time, ~15 minutes, Cloudflare free plan)
+1. Cloudflare → **Storage & Databases → D1** → **Create database** → name `videsi-kitchen`. (Tables are created automatically.)
+2. **Workers & Pages → Create → Worker** → name it **`videsi-kitchen`** → Deploy → **Edit code** → paste `worker.js` → **Deploy**.
+   Its address will be `https://videsi-kitchen.videsibargrill.workers.dev` (already set in `kitchen.html`).
+3. Worker → **Settings → Bindings → Add → D1 database**: variable name `DB`, database `videsi-kitchen`.
+4. Worker → **Settings → Variables and Secrets** → Add:
+   - `OWNER_PIN`: type **Secret**, your own GM PIN (4–8 digits). Different from the cooks' PINs.
+   - `PIN_SALT`: type **Secret**, any long random text (e.g. 30 random letters). Set it once and **never change it**.
+   - `SITE`: `https://videsibarandgrill.com`
+   - `ANTHROPIC_API_KEY`: type **Secret**, optional. The same kind of key as `videsi-review` (you can reuse it). Without it, the AI buttons are hidden.
+5. Open `https://videsibarandgrill.com/kitchen.html` → log in with `OWNER_PIN`:
+   - **Items & team → Rename** yourself to "Mr Kush (GM)".
+   - **+ Add person**: Mr Akash → *Executive chef*; Mr Ali, Mr Prem, Mr Sucha → *Cook*. Give each their own PIN. They keep it private.
+   - **Load starter list** (~80 common items), then fix units, add suppliers, par levels and "keeps N days".
+6. On the kitchen tablet/phones: open the page → Chrome ⋮ → **Add to Home screen**.
+
+## Daily routine (2 minutes)
+- Morning: one cook does **Stock count** for the key items (meat, paneer, dairy, onion, tomato, oil, rice).
+- During the day: anyone adds what's needed → Akash buys → **✓ Bought** with the price.
+- Answer any **🧊 Check if still good** cards.
+
+Never put the PINs or the API key in the website files.
