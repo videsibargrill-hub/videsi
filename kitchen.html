@@ -407,10 +407,10 @@ function orderCard(o) {
   if (o.ordered_at) lines.push(h('div', { class: 'meta' }, 'Bought/ordered by ' + user(o.ordered_by) + (sup(o.supplier_id || it.supplier_id) ? ' from ' + sup(o.supplier_id || it.supplier_id) : '') + ' · ' + when(o.ordered_at)));
   if (o.received_at) lines.push(h('div', { class: 'meta' }, 'Received ' + fmtQ(o.received_qty) + ' ' + it.unit + (o.unit_price != null ? ' @ ' + money(o.unit_price) + ' = ' + money(o.unit_price * o.received_qty) : ' (no price)') + ' by ' + user(o.received_by) + ' · ' + when(o.received_at)));
   if (o.note) lines.push(h('div', { class: 'meta gold-t' }, '📝 ' + o.note));
-  var act = function (action, extra) { asWho(action === 'cancel' ? 'Who is cancelling?' : 'Who received it?', function () { act2(action, extra); }); };
+  var act = function (action, extra) { asWho(action === 'cancel' ? 'Who is cancelling?' : 'Who bought / received it?', function () { act2(action, extra); }); };
   var act2 = function (action, extra) { return api('/order/update', Object.assign({ id: o.id, action: action }, extra || {})).then(function () { toast('Updated ✓'); load(true); }).catch(function (e) { toast(e.message, true); }); };
-  if (/requested|approved/.test(o.status) && isChef()) acts.appendChild(h('button', { class: 'ok', onclick: function () { receive(o, act, true); } }, '✓ Bought'));
-  if (o.status === 'ordered' || (o.status === 'approved' && !isChef())) acts.appendChild(h('button', { class: 'ok', onclick: function () { receive(o, act); } }, '📦 Delivery arrived'));
+  if (/requested|approved/.test(o.status) && (isChef() || D.me.shared)) acts.appendChild(h('button', { class: 'ok', onclick: function () { receive(o, act, true); } }, '✓ Bought'));
+  if (o.status === 'ordered' || (o.status === 'approved' && !isChef() && !D.me.shared)) acts.appendChild(h('button', { class: 'ok', onclick: function () { receive(o, act); } }, '📦 Delivery arrived'));
   if (/requested|approved|ordered/.test(o.status) && (isChef() || o.created_by === D.me.id || D.me.shared)) acts.appendChild(h('button', { class: 'bad', onclick: function () { if (confirm('Cancel ' + it.name + '?')) act('cancel'); } }, 'Cancel'));
   return h('div', { class: 'ocard' },
     h('div', { class: 'row' }, h('div', { class: 'grow' }, h('span', { class: 'iname', style: 'font-size:18px' }, it.name), ' ', h('span', { class: 'gold-t', style: 'font-weight:800' }, fmtQ(o.qty) + ' ' + it.unit)), h('span', { class: 'st ' + o.status }, { requested: 'needed', approved: 'needed', ordered: 'coming', received: 'bought', cancelled: 'cancelled' }[o.status])),

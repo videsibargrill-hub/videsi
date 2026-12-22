@@ -82,8 +82,8 @@ export default {
       // Shared kitchen code: the person picks their name; it is saved as who did it. Permissions stay "cook".
       me.actor = me.id;
       if (me.shared && body.as_user) {
-        const a = await env.DB.prepare('SELECT id FROM users WHERE id=? AND active=1 AND (shared IS NULL OR shared=0)').bind(Number(body.as_user)).first();
-        if (a) me.actor = a.id;
+        const a = await env.DB.prepare('SELECT id, role FROM users WHERE id=? AND active=1 AND (shared IS NULL OR shared=0)').bind(Number(body.as_user)).first();
+        if (a) { me.actor = a.id; if (a.role === 'chef') me.role = 'chef'; } // Akash picked on the kitchen code = chef actions (Bought); manager screens stay behind Kush's own PIN
       }
       if (me.shared && req.method === 'POST' && !['/logout', '/ai/parse', '/ai/ask'].includes(path) && me.actor === me.id) return json({ error: 'Pick your name first.' }, 400);
       const need = (role) => { if (RANK[me.role] < RANK[role]) throw httpErr(403, 'Only the ' + (role === 'chef' ? 'executive chef or manager' : 'manager') + ' can do that.'); };
