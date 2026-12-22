@@ -10,6 +10,13 @@
 - **Manager (Mr Kush, GM):** everything above, plus the team and PINs, month-end costing, and the **🚨 Missing stock watch**.
   Only managers see that.
 
+**No item list to type**
+The app builds the kitchen's item list by itself. When a cook types an order ("pyaz 20 kg, methi 3 bunch"),
+the AI matches known items and **adds new ones automatically** with a unit, category and shelf life. Without AI, cooks search
+and tap **➕ Add as new item**. New items appear under **🆕 Learned automatically** in Items & team, so Akash/Kush can check them once.
+After a few weeks it learns each item's **usual order** (how often and how much) and puts it under **✨ Suggested to order**
+when it's due. The regular order list makes itself.
+
 **What it tracks automatically**
 - Who asked for what, when it was last bought, from where, and at what price.
 - Daily use per item (from stock counts + purchases), days of stock left, and "running low" suggestions.
@@ -35,7 +42,7 @@
 5. Open `https://videsibarandgrill.com/kitchen.html` → log in with `OWNER_PIN`:
    - **Items & team → Rename** yourself to "Mr Kush (GM)".
    - **+ Add person**: Mr Akash → *Executive chef*; Mr Ali, Mr Prem, Mr Sucha → *Cook*. Give each their own PIN. They keep it private.
-   - **Load starter list** (~80 common items), then fix units, add suppliers, par levels and "keeps N days".
+   - Optional: **Load starter list** (~80 common items). Otherwise just start ordering and the list builds itself.
 6. On the kitchen tablet/phones: open the page → Chrome ⋮ → **Add to Home screen**.
 
 ## Daily routine (2 minutes)

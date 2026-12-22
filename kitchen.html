@@ -247,21 +247,18 @@ function renderFresh(m) {
 function renderOrder(m) {
   renderFresh(m);
   var active = D.items.filter(function (i) { return i.active; });
-  if (!active.length) {
-    m.appendChild(h('div', { class: 'card' }, h('h2', null, 'No items yet'),
-      h('p', { class: 'muted' }, isMgr() ? 'Go to Items & team to add your kitchen items, or load the starter list for a Punjabi + Desi Chinese kitchen.' : 'Ask the manager to add the kitchen items first.'),
-      isChef() ? h('button', { class: 'gold', onclick: function () { TAB = 'settings'; render(); } }, 'Go to Items & team') : null));
-    return;
-  }
+  if (!active.length) m.appendChild(h('div', { class: 'card' }, h('h2', null, 'No item list needed'),
+    h('p', { class: 'muted', style: 'margin:0' }, 'Just order what you need — type it in the box below or search and tap "Add as new item". The app builds the kitchen\'s item list by itself and learns what you usually order.')));
   if (D.ai) {
     var ta = h('textarea', { placeholder: 'Type it like you say it — e.g. "pyaz 20 kg, paneer 5 kilo, 2 dabba cream, dhaniya 4 bunch"' });
     var btn = h('button', { class: 'gold', onclick: function () {
       if (!ta.value.trim()) return; btn.disabled = true; btn.textContent = 'Reading…';
       api('/ai/parse', { text: ta.value }).then(function (j) {
         j.lines.forEach(function (l) { addCart(l.item_id, l.qty, l.note); });
-        var msg = j.lines.length ? 'Added ' + j.lines.length + ' item(s) to your list' : 'Nothing matched your items';
+        var msg = j.lines.length ? 'Added ' + j.lines.length + ' item(s) to your list' + (j.created && j.created.length ? ' (' + j.created.length + ' new)' : '') : 'Nothing understood — try simpler words';
         toast(msg); ta.value = '';
-        if (j.unknown.length) m.insertBefore(h('div', { class: 'card' }, h('b', null, 'Not in the item list: '), j.unknown.join(', '), h('div', { class: 'small muted' }, 'Ask Chef Akash to add them in Items & team.')), m.children[1] || null);
+        if (j.created && j.created.length) load(false);
+        if (j.unknown.length) m.insertBefore(h('div', { class: 'card' }, h('b', null, 'Could not understand: '), j.unknown.join(', '), h('div', { class: 'small muted' }, 'Search for it below and tap "Add as new item".')), m.children[1] || null);
       }).catch(function (e) { toast(e.message, true); }).then(function () { btn.disabled = false; btn.textContent = '✨ Fill my list'; });
     } }, '✨ Fill my list');
     m.appendChild(h('div', { class: 'card ai' }, h('h2', null, '✨ Quick order with AI'), h('div', { class: 'small muted', style: 'margin-bottom:8px' }, 'English, Hindi or Gujarati — any mix. Check the list before sending.'), ta, h('div', { class: 'row', style: 'margin-top:8px;justify-content:flex-end' }, btn)));
@@ -272,7 +269,7 @@ function renderOrder(m) {
       sugg.appendChild(h('div', null, h('div', { class: 'grow' }, h('div', { class: 'iname' }, s.name), h('div', { class: 'meta' }, 'About ' + fmtQ(s.est_on_hand) + ' ' + s.unit + ' left · ' + s.why)),
         h('button', { class: 'sm', onclick: function () { addCart(s.item_id, s.suggest_qty, 'suggested'); toast('Added ' + s.name); } }, '+ ' + fmtQ(s.suggest_qty) + ' ' + s.unit)));
     });
-    m.appendChild(h('div', { class: 'card' }, h('h2', null, '⚠️ Running low (from stock counts)'), sugg));
+    m.appendChild(h('div', { class: 'card' }, h('h2', null, '✨ Suggested to order'), h('div', { class: 'small muted' }, 'Learned from stock counts and what the kitchen usually buys.'), sugg));
   }
   var cats = ['All'].concat(Array.from(new Set(active.map(function (i) { return i.category || 'Other'; }))));
   var search = h('input', { type: 'search', placeholder: 'Search items…', value: FILTER.q, oninput: function () { FILTER.q = search.value; drawList(); } });
@@ -284,7 +281,9 @@ function renderOrder(m) {
     list.textContent = '';
     var q = FILTER.q.toLowerCase();
     var shown = active.filter(function (i) { return (FILTER.cat === 'All' || (i.category || 'Other') === FILTER.cat) && (!q || i.name.toLowerCase().indexOf(q) >= 0); });
-    if (!shown.length) list.appendChild(h('div', { class: 'empty' }, 'No items match.'));
+    if (q.trim().length >= 2 && !active.some(function (i) { return i.name.toLowerCase() === q.trim(); })) list.appendChild(h('div', null, h('div', { class: 'grow' }, h('div', { class: 'iname' }, '“' + FILTER.q.trim() + '”'), h('div', { class: 'meta' }, shown.length ? 'Not the same as below?' : 'Not in the list yet')),
+      h('button', { class: 'sm gold', onclick: function () { newItem(FILTER.q.trim()); } }, '➕ Add as new item')));
+    else if (!shown.length) list.appendChild(h('div', { class: 'empty' }, 'Type an item name to add it.'));
     shown.forEach(function (i) {
       var lo = lastOrdered(i.id), lc = lastCount(i.id), open = D.orders.filter(function (o) { return o.item_id === i.id && /requested|approved|ordered/.test(o.status); });
       var meta = ['Last ordered ' + ago(lo)];
@@ -298,6 +297,20 @@ function renderOrder(m) {
     });
   }
   drawList();
+}
+function newItem(name) {
+  var unit = h('select', null, ['kg', 'L', 'bunch', 'case', 'bag', 'box', 'tray', 'can', 'bottle', 'unit'].map(function (u) { return h('option', { value: u }, u); }));
+  var cat = h('select', null, ['Vegetables', 'Dairy', 'Meat', 'Dry goods', 'Spices', 'Sauces & oil', 'Packaging', 'Cleaning', 'Other'].map(function (c) { return h('option', { value: c }, c); }));
+  var nm = h('input', { value: name });
+  var save = h('button', { class: 'gold grow', onclick: function () {
+    save.disabled = true;
+    api('/item/quick', { name: nm.value, unit: unit.value, category: cat.value }).then(function (j) {
+      closeDlg(); FILTER.q = '';
+      return load(false).then(function () { var it = item(j.id); askQty(it, '', function (q) { addCart(j.id, q, null, true); }); });
+    }).catch(function (e) { toast(e.message, true); save.disabled = false; });
+  } }, 'Add & choose qty');
+  openDlg(h('div', null, h('h2', { class: 'gold-t', style: 'margin:0 0 8px' }, 'New item'), h('label', { class: 'f' }, 'Name', nm), h('div', { class: 'grid2' }, h('label', { class: 'f' }, 'Unit', unit), h('label', { class: 'f' }, 'Type', cat)),
+    h('p', { class: 'small muted' }, 'It is saved for next time too. Chef Akash can fix the name or details later.'), h('div', { class: 'row' }, h('button', { class: 'grow', onclick: closeDlg }, 'Cancel'), save)));
 }
 function askQty(i, cur, cb) {
   var inp = h('input', { type: 'number', inputmode: 'decimal', min: '0', step: 'any', value: cur, class: 'qty', style: 'width:100%;font-size:22px' });
@@ -530,7 +543,7 @@ function showHistory(id) {
 
 // ---------- SETTINGS ----------
 function renderSettings(m) {
-  if (!D.items.length && isMgr()) m.appendChild(h('div', { class: 'card ai' }, h('h2', null, 'Start fast'), h('p', { class: 'muted' }, 'Load about 80 common items for a Punjabi + Desi Chinese kitchen (veg, dairy, meat, dry goods, spices, sauces, packaging). Then edit units, suppliers and par levels.'),
+  if (!D.items.length && isMgr()) m.appendChild(h('div', { class: 'card ai' }, h('h2', null, 'Start fast'), h('p', { class: 'muted' }, 'Optional. You don\'t need a list — the app learns items as the team orders. Or load about 80 common items for a Punjabi + Desi Chinese kitchen to start faster.'),
     h('button', { class: 'gold', onclick: function (e) { e.target.disabled = true; api('/admin/starter', {}).then(function (j) { toast('Added ' + j.added + ' items'); load(true); }).catch(function (er) { toast(er.message, true); e.target.disabled = false; }); } }, 'Load starter list')));
 
   if (isMgr()) {
@@ -544,6 +557,12 @@ function renderSettings(m) {
   if (!D.suppliers.length) sl.appendChild(h('div', { class: 'empty' }, 'No suppliers yet.'));
   m.appendChild(h('div', { class: 'card' }, h('div', { class: 'row' }, h('h2', { class: 'grow' }, 'Suppliers'), h('button', { class: 'sm gold', onclick: function () { editSupplier(null); } }, '+ Add supplier')), sl));
 
+  var fresh = D.items.filter(function (i) { return i.source === 'ai' || i.source === 'cook'; });
+  if (fresh.length) {
+    var nl = h('div', { class: 'list' });
+    fresh.forEach(function (i) { nl.appendChild(h('div', null, h('div', { class: 'grow' }, h('div', { class: 'iname' }, i.name), h('div', { class: 'meta' }, [i.category, i.unit, i.shelf_days ? 'keeps ' + fmtQ(i.shelf_days) + 'd' : null, (i.source === 'ai' ? 'added by AI from ' : 'added by ') + user(i.created_by)].filter(Boolean).join(' · '))), h('button', { class: 'sm gold', onclick: function () { editItem(i); } }, 'Check'))); });
+    m.appendChild(h('div', { class: 'card ai' }, h('h2', null, '🆕 Learned automatically — please check (' + fresh.length + ')'), h('p', { class: 'small muted', style: 'margin-top:0' }, 'Added while the team ordered. Open each one, fix name/unit/shelf life/supplier if needed and tap Save — then it leaves this list.'), nl));
+  }
   var q = h('input', { type: 'search', placeholder: 'Search items…', value: FILTER.q, oninput: function () { FILTER.q = q.value; draw(); } });
   var il = h('div', { class: 'list' });
   function draw() {

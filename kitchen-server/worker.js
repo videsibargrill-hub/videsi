@@ -90,7 +90,8 @@ export default {
         case '/report': return json(await report(env, Number(url.searchParams.get('days')) || 30, url.searchParams.get('month'), RANK[me.role] >= RANK.manager));
         case '/history': return json(await history(env, Number(url.searchParams.get('item'))));
         case '/export': return csvExport(env, cors, Number(url.searchParams.get('days')) || 90);
-        case '/ai/parse': return json(await aiParse(env, body));
+        case '/ai/parse': return json(await aiParse(env, me, body));
+        case '/item/quick': return json(await quickItem(env, me, body));
         case '/ai/ask': return json(await aiAsk(env, me, body));
         case '/admin/user': need('manager'); return json(await saveUser(env, me, body));
         case '/admin/item': need('chef'); return json(await saveItem(env, body));
@@ -118,7 +119,11 @@ const MIGRATIONS = [
   'ALTER TABLE orders ADD COLUMN fresh_at INTEGER',
   'ALTER TABLE orders ADD COLUMN fresh_by INTEGER',
   'ALTER TABLE orders ADD COLUMN waste_qty REAL',
+  'ALTER TABLE items ADD COLUMN source TEXT',
+  'ALTER TABLE items ADD COLUMN created_by INTEGER',
+  'ALTER TABLE items ADD COLUMN created_at INTEGER',
 ];
+const CATS = ['Vegetables', 'Dairy', 'Meat', 'Dry goods', 'Spices', 'Sauces & oil', 'Packaging', 'Cleaning', 'Other'];
 async function ensureSchema(env) {
   if (schemaReady) return;
   await env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s)));
@@ -293,6 +298,7 @@ async function report(env, days, month, mgr) {
     days = Math.max(1, (Math.min(to, now()) - from) / 864e5); label = new Date(Date.UTC(y, mo - 1, 15)).toLocaleString('en-CA', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   }
   const histFrom = Math.min(from, now() - 60 * 864e5);
+  const habits = (await env.DB.prepare("SELECT item_id, qty, COALESCE(received_at, ordered_at, created_at) at FROM orders WHERE status IN ('ordered','received') AND created_at > ? ORDER BY at").bind(now() - 120 * 864e5).all()).results;
   const [items, suppliers, received, counts, pending] = await env.DB.batch([
     env.DB.prepare('SELECT * FROM items'),
     env.DB.prepare('SELECT id, name FROM suppliers'),
@@ -360,11 +366,23 @@ async function report(env, days, month, mgr) {
       est = Math.max(0, last.qty + since - (avg || 0) * ((now() - last.counted_at) / 864e5));
     }
     const p = pend[it.id] || 0;
+    // Habit: how often and how much this item is usually bought (learned from the last 4 months of orders).
+    const hs = habits.filter((x) => x.item_id === it.id);
+    let usual = null;
+    if (hs.length >= 3) {
+      const gaps = []; for (let i = 1; i < hs.length; i++) gaps.push((hs[i].at - hs[i - 1].at) / 864e5);
+      const med = (a) => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
+      const every = Math.max(0.5, med(gaps.filter((g) => g > 0.25)) || med(gaps));
+      usual = { every_days: round(every), qty: med(hs.map((x) => x.qty)), last: hs[hs.length - 1].at, times: hs.length };
+    }
     const daysLeft = est != null && avg > 0 ? est / avg : null;
     let suggest = 0, why = '';
     if (est != null && it.par > 0 && est + p < it.par) { suggest = it.par * 1.5 - est - p; why = 'below par level'; }
     if (daysLeft != null && (est + p) / avg < 3) { const s = avg * 7 - est - p; if (s > suggest) { suggest = s; why = 'about ' + Math.max(0, daysLeft).toFixed(1) + ' days left'; } }
-    stock.push({
+    if (!suggest && usual && !p && est == null && now() - usual.last >= usual.every_days * 0.9 * 864e5) {
+      suggest = usual.qty; why = 'usually bought every ' + usual.every_days + ' day(s), last ' + Math.round((now() - usual.last) / 864e5) + ' days ago';
+    }
+    stock.push({ usual,
       item_id: it.id, name: it.name, unit: it.unit, category: it.category,
       last_count: last ? last.qty : null, last_count_at: last ? last.counted_at : null,
       est_on_hand: est == null ? null : round(est), avg_daily_use: avg == null ? null : round(avg),
@@ -444,9 +462,28 @@ async function saveItem(env, b) {
   const name = txt(b.name, 60);
   const vals = [name, txt(b.category, 30) || 'Other', txt(b.unit, 20) || 'unit', Number(b.supplier_id) || null, num(b.par) >= 0 ? num(b.par) : 0, b.last_price === '' || b.last_price == null ? null : (num(b.last_price) >= 0 ? num(b.last_price) : null), b.active === false || b.active === 0 ? 0 : 1, num(b.shelf_days) > 0 ? num(b.shelf_days) : null];
   if (!name) throw httpErr(400, 'Item name is needed.');
-  if (b.id) await env.DB.prepare('UPDATE items SET name=?, category=?, unit=?, supplier_id=?, par=?, last_price=?, active=?, shelf_days=? WHERE id=?').bind(...vals, Number(b.id)).run();
+  if (b.id) await env.DB.prepare("UPDATE items SET name=?, category=?, unit=?, supplier_id=?, par=?, last_price=?, active=?, shelf_days=?, source='ok' WHERE id=?").bind(...vals, Number(b.id)).run();
   else await env.DB.prepare('INSERT INTO items (name, category, unit, supplier_id, par, last_price, active, shelf_days) VALUES (?,?,?,?,?,?,?,?)').bind(...vals).run();
   return { ok: true };
+}
+
+// Anyone can add an item that isn't in the list yet; it's marked "new" so the chef/manager can check it later.
+async function createItem(env, me, it, source) {
+  const name = txt(it.name, 60);
+  if (!name) return null;
+  const same = await env.DB.prepare('SELECT id FROM items WHERE lower(name)=lower(?)').bind(name).first();
+  if (same) return same.id;
+  const cat = CATS.includes(it.category) ? it.category : 'Other';
+  const shelf = num(it.shelf_days) > 0 ? num(it.shelf_days) : null;
+  const res = await env.DB.prepare('INSERT INTO items (name, category, unit, par, active, shelf_days, source, created_by, created_at) VALUES (?,?,?,0,1,?,?,?,?)')
+    .bind(name, cat, txt(it.unit, 20) || 'unit', shelf, source, me.id, now()).run();
+  return res.meta.last_row_id;
+}
+async function quickItem(env, me, b) {
+  if ((await env.DB.prepare('SELECT COUNT(*) n FROM items WHERE created_at > ?').bind(now() - 864e5).first()).n > 60) throw httpErr(429, 'Too many new items today.');
+  const id = await createItem(env, me, b, RANK[me.role] >= RANK.chef ? 'ok' : 'cook');
+  if (!id) throw httpErr(400, 'Item name is needed.');
+  return { ok: true, id };
 }
 
 async function saveSupplier(env, b) {
@@ -486,23 +523,32 @@ async function claude(env, system, user, maxTokens) {
   return out;
 }
 
-async function aiParse(env, b) {
+async function aiParse(env, me, b) {
   const text = txt(b.text, 600);
   if (!text) throw httpErr(400, 'Type what you need first.');
   const items = (await env.DB.prepare('SELECT id, name, unit FROM items WHERE active=1').all()).results;
   const catalog = items.map((i) => `${i.id}|${i.name}|${i.unit}`).join('\n');
   const system = `You turn a restaurant cook's supply request into order lines. The cook may write in English, Hindi, Gujarati or a mix, in any script (e.g. "pyaz 2 bori", "dungri 10 kg", "paneer 5 kilo, 2 dabba cream").
 Match each thing to ONE item from the catalog (id|name|unit). Convert the quantity into the catalog unit when it is clear (e.g. 500 g -> 0.5 kg); otherwise keep the number and add the cook's unit in the note.
-Never invent catalog items. If something does not match any catalog item, put it in "unknown" with the cook's words.
-Reply with JSON only, no other text: {"lines":[{"item_id":number,"qty":number,"note":"short or empty"}],"unknown":["..."]}`;
+If something is clearly a kitchen supply but NOT in the catalog (the catalog may even be empty), put it in "new" as a new item:
+  name = clear English name a Canadian supplier would understand, with the cook's Hindi/Gujarati word in brackets if they used one (e.g. "Onion (pyaz)"),
+  category = one of: ${CATS.join(', ')}, unit = the natural buying unit (kg, L, bunch, case, bag, box, tray, can, bottle, unit),
+  shelf_days = typical days it stays good in a restaurant kitchen after buying (null for packaging, cleaning and long-life dry goods), plus qty and note.
+Do not put the same thing in both "lines" and "new". If you can't tell what something is, put the cook's words in "unknown".
+Reply with JSON only, no other text: {"lines":[{"item_id":number,"qty":number,"note":""}],"new":[{"name":"","category":"","unit":"","shelf_days":number|null,"qty":number,"note":""}],"unknown":["..."]}`;
   const out = await claude(env, system, `Catalog:\n${catalog}\n\nCook wrote: ${text}`, 600);
   let parsed;
   try { parsed = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1)); } catch { throw httpErr(502, 'AI did not understand. Try simpler words.'); }
   const ids = new Set(items.map((i) => i.id));
-  return {
-    lines: (parsed.lines || []).filter((l) => ids.has(Number(l.item_id)) && num(l.qty) > 0).map((l) => ({ item_id: Number(l.item_id), qty: num(l.qty), note: txt(l.note, 140) })),
-    unknown: (parsed.unknown || []).map((u) => txt(u, 60)).filter(Boolean).slice(0, 10),
-  };
+  const lines = (parsed.lines || []).filter((l) => ids.has(Number(l.item_id)) && num(l.qty) > 0).map((l) => ({ item_id: Number(l.item_id), qty: num(l.qty), note: txt(l.note, 140) }));
+  const created = [];
+  for (const n of (parsed.new || []).slice(0, 15)) {
+    const id = await createItem(env, me, n, 'ai');
+    if (!id) continue;
+    created.push(txt(n.name, 60));
+    if (num(n.qty) > 0) lines.push({ item_id: id, qty: num(n.qty), note: txt(n.note, 140) });
+  }
+  return { lines, created, unknown: (parsed.unknown || []).map((u) => txt(u, 60)).filter(Boolean).slice(0, 10) };
 }
 
 async function aiAsk(env, me, b) {
