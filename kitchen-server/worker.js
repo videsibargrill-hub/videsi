@@ -135,6 +135,7 @@ const MIGRATIONS = [
   'ALTER TABLE items ADD COLUMN source TEXT',
   'ALTER TABLE users ADD COLUMN phone TEXT',
   'ALTER TABLE users ADD COLUMN shared INTEGER',
+  'ALTER TABLE users ADD COLUMN wa_key TEXT',
   'ALTER TABLE items ADD COLUMN created_by INTEGER',
   'ALTER TABLE items ADD COLUMN created_at INTEGER',
 ];
@@ -209,7 +210,7 @@ async function auth(env, req) {
   const u = await env.DB.prepare('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires>? AND u.active=1').bind(token, now()).first();
   return u || null;
 }
-const pub = (u) => ({ id: u.id, name: u.name, role: u.role, active: u.active, owner: u.pin_hash === 'owner', phone: u.phone || null, shared: !!u.shared, hasPin: !!u.pin_hash });
+const pub = (u) => ({ id: u.id, name: u.name, role: u.role, active: u.active, owner: u.pin_hash === 'owner', phone: u.phone || null, shared: !!u.shared, hasPin: !!u.pin_hash, whatsapp: !!(u.wa_key && u.phone) });
 
 async function data(env, me) {
   const since = now() - 21 * 864e5;
@@ -352,6 +353,12 @@ async function orderAlert(env, me, body) {
   }));
   for (const d of dead) await env.DB.prepare('DELETE FROM push_subs WHERE endpoint=?').bind(d).run();
   await staffAppAlert(env, who, list);
+  await whatsappAlert(env, '🛒 Videsi kitchen — ' + who + ' ordered:\n' + list.map((x) => '• ' + x).join('\n') + '\nhttps://videsibarandgrill.com/kitchen.html');
+}
+// WhatsApp via CallMeBot (free): each person with a phone + their own CallMeBot key gets every order.
+async function whatsappAlert(env, text) {
+  const rows = (await env.DB.prepare("SELECT phone, wa_key FROM users WHERE active=1 AND phone IS NOT NULL AND wa_key IS NOT NULL AND wa_key<>''").all()).results;
+  await Promise.all(rows.map((u) => fetch('https://api.callmebot.com/whatsapp.php?phone=%2B' + u.phone + '&apikey=' + encodeURIComponent(u.wa_key) + '&text=' + encodeURIComponent(text.slice(0, 900))).catch(() => {})));
 }
 // Also ring the "Videsi Orders" staff app (tablet + phones with alerts on), using its own storage and keys.
 // Needs the KV binding STAFF_ALERTS = the same namespace as videsi-pay's ALERTS. Nobody-answered reminders come from videsi-pay.
@@ -544,8 +551,8 @@ async function saveUser(env, me, b) {
   if (b.id) {
     const u = await env.DB.prepare('SELECT * FROM users WHERE id=?').bind(Number(b.id)).first();
     if (!u) throw httpErr(404, 'Not found.');
-    if (u.pin_hash === 'owner') { await env.DB.prepare('UPDATE users SET name=?, phone=? WHERE id=?').bind(name || u.name, phoneOf(b.phone), u.id).run(); return { ok: true }; }
-    await env.DB.prepare('UPDATE users SET name=?, role=?, active=?, pin_hash=COALESCE(?, pin_hash), phone=? WHERE id=?').bind(name || u.name, role, b.active === false || b.active === 0 ? 0 : 1, h, phoneOf(b.phone), u.id).run();
+    if (u.pin_hash === 'owner') { await env.DB.prepare('UPDATE users SET name=?, phone=?, wa_key=COALESCE(?, wa_key) WHERE id=?').bind(name || u.name, phoneOf(b.phone), waKey(b.wa_key), u.id).run(); return { ok: true }; }
+    await env.DB.prepare('UPDATE users SET name=?, role=?, active=?, pin_hash=COALESCE(?, pin_hash), phone=?, wa_key=COALESCE(?, wa_key) WHERE id=?').bind(name || u.name, role, b.active === false || b.active === 0 ? 0 : 1, h, phoneOf(b.phone), waKey(b.wa_key), u.id).run();
     if (b.active === false || b.active === 0 || h) await env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(u.id).run();
   } else {
     if (!name) throw httpErr(400, 'Name is needed.');
@@ -568,6 +575,8 @@ async function setKitchenCode(env, b) {
   else await env.DB.prepare("INSERT INTO users (name, role, pin_hash, active, created_at, shared) VALUES ('Kitchen (shared code)','cook',?,1,?,1)").bind(h, now()).run();
   return { ok: true };
 }
+// CallMeBot WhatsApp key (free, personal): digits only. "off" removes it.
+function waKey(v) { const s = String(v == null ? '' : v).trim(); if (!s) return null; if (s.toLowerCase() === 'off') return ''; if (!/^\d{4,12}$/.test(s)) throw httpErr(400, 'The WhatsApp key is the number CallMeBot sent you (digits only).'); return s; }
 function phoneOf(v) { const d = String(v || '').replace(/\D/g, ''); return d.length === 10 ? '1' + d : d.length === 11 && d[0] === '1' ? d : null; }
 
 async function saveItem(env, b) {
