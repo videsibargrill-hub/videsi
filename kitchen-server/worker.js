@@ -320,8 +320,8 @@ async function vapidKeys(env) {
   await env.DB.prepare("INSERT OR IGNORE INTO settings (k, v) VALUES ('vapid', ?)").bind(JSON.stringify(k)).run();
   return JSON.parse((await env.DB.prepare("SELECT v FROM settings WHERE k='vapid'").first()).v);
 }
-async function vapidAuth(env, endpoint) {
-  const k = await vapidKeys(env);
+async function vapidAuth(env, endpoint, keys) {
+  const k = keys || await vapidKeys(env);
   const enc = (o) => b64u(new TextEncoder().encode(JSON.stringify(o)));
   const unsigned = enc({ typ: 'JWT', alg: 'ES256' }) + '.' + enc({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'mailto:videsibargrill@gmail.com' });
   const key = await crypto.subtle.importKey('jwk', k.jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
@@ -351,6 +351,21 @@ async function orderAlert(env, me, body) {
     } catch (e) {}
   }));
   for (const d of dead) await env.DB.prepare('DELETE FROM push_subs WHERE endpoint=?').bind(d).run();
+  await staffAppAlert(env, who, list);
+}
+// Also ring the "Videsi Orders" staff app (tablet + phones with alerts on), using its own storage and keys.
+// Needs the KV binding STAFF_ALERTS = the same namespace as videsi-pay's ALERTS. Nobody-answered reminders come from videsi-pay.
+async function staffAppAlert(env, who, list) {
+  const kv = env.STAFF_ALERTS;
+  if (!kv) return;
+  const ev = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), ts: Date.now(), kind: 'kitchen', title: '🛒 KITCHEN ORDER', name: who, lines: list.slice(0, 20) };
+  const feed = ((await kv.get('feed', 'json')) || []).filter((e) => e.ts > Date.now() - 3 * 864e5);
+  feed.unshift(ev);
+  await kv.put('feed', JSON.stringify(feed.slice(0, 400)));
+  const keys = await kv.get('vapid', 'json');
+  const subs = (await kv.get('subs', 'json')) || [];
+  if (!keys) return;
+  await Promise.all(subs.map((s) => vapidAuth(env, s.endpoint, keys).then((a) => fetch(s.endpoint, { method: 'POST', headers: { Authorization: a, TTL: '600', Urgency: 'high', 'Content-Length': '0' } })).catch(() => {})));
 }
 
 // ---------- Freshness checks ----------
