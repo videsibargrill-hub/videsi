@@ -138,7 +138,7 @@ const MIGRATIONS = [
   'ALTER TABLE items ADD COLUMN created_by INTEGER',
   'ALTER TABLE items ADD COLUMN created_at INTEGER',
 ];
-const CATS = ['Vegetables', 'Dairy', 'Meat', 'Dry goods', 'Spices', 'Sauces & oil', 'Packaging', 'Cleaning', 'Other'];
+const CATS = ['Vegetables', 'Dairy', 'Meat', 'Dry goods', 'Spices', 'Sauces & oil', 'Packaging', 'Cleaning', 'Bar', 'Other'];
 async function ensureSchema(env) {
   if (schemaReady) return;
   await env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s)));
@@ -493,6 +493,7 @@ async function report(env, days, month, mgr) {
   alerts.sort((a, b) => b.at - a.at);
   const sortObj = (o) => Object.entries(o).map(([k, v]) => ({ name: k, total: round2(v) })).sort((a, b) => b.total - a.total);
   return {
+    barTotal: round2(byCat.Bar || 0), kitchenTotal: round2(total - (byCat.Bar || 0)),
     days: round(days), label, total: round2(total), unpriced, waste, wasteTotal: round2(waste.reduce((s, w) => s + w.cost, 0)),
     byCategory: sortObj(byCat), bySupplier: sortObj(bySup),
     byItem: Object.entries(byItem).map(([id, v]) => ({ item_id: Number(id), name: (items.results.find((i) => i.id === Number(id)) || {}).name, total: round2(v) })).sort((a, b) => b.total - a.total),

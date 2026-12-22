@@ -350,7 +350,8 @@ function setQty(id, q) {
 }
 function newItem(name) {
   var unit = h('select', null, ['kg', 'L', 'bunch', 'case', 'bag', 'box', 'tray', 'can', 'bottle', 'unit'].map(function (u) { return h('option', { value: u }, u); }));
-  var cat = h('select', null, ['Vegetables', 'Dairy', 'Meat', 'Dry goods', 'Spices', 'Sauces & oil', 'Packaging', 'Cleaning', 'Other'].map(function (c) { return h('option', { value: c }, c); }));
+  var cat = h('select', null, ['Vegetables', 'Dairy', 'Meat', 'Dry goods', 'Spices', 'Sauces & oil', 'Packaging', 'Cleaning', 'Bar', 'Other'].map(function (c) { return h('option', { value: c }, c); }));
+  if (FILTER.cat === 'Bar' || /bar/i.test(D.me.shared && ACTOR ? user(ACTOR) : D.me.name)) cat.value = 'Bar';
   var nm = h('input', { value: name });
   var save = h('button', { class: 'gold grow', onclick: function () {
     if (D.me.shared && !ACTOR) { closeDlg(); asWho('Who is adding this item?', function () { newItem(nm.value); }); return; }
@@ -445,7 +446,10 @@ function renderRequests(m) {
   if (FILTER.reqs === 'tobuy') m.appendChild(h('p', { class: 'small muted', style: 'margin:0 0 8px' }, 'Live list — new requests from Ali, Prem, Sucha or Akash show up here automatically. Tap ✓ Bought when it\'s in the cart.'));
   if (isChef() && approved.length && FILTER.reqs === 'tobuy') m.appendChild(h('button', { class: 'gold', style: 'width:100%;margin-bottom:12px', onclick: supplierLists }, '📋 Copy / send the list (by store)'));
   if (canPush() && !alertsOn()) m.appendChild(h('button', { class: 'gold', style: 'width:100%;margin-bottom:12px', onclick: turnOnAlerts }, '🔔 Get order alerts on this phone (Akash / Kush)'));
-  var rows = D.orders.filter(function (o) { return matchF(o, FILTER.reqs); });
+  var hasBar = D.orders.some(function (o) { return item(o.item_id).category === 'Bar'; });
+  if (hasBar) { var kb = h('div', { class: 'chips' }); [['all', 'Kitchen + Bar'], ['kitchen', '🍳 Kitchen'], ['bar', '🍹 Bar']].forEach(function (x) { kb.appendChild(h('button', { class: 'chip' + ((FILTER.side || 'all') === x[0] ? ' on' : ''), onclick: function () { FILTER.side = x[0]; render(); } }, x[1])); }); m.appendChild(kb); }
+  var side = function (o) { var b = item(o.item_id).category === 'Bar'; return !FILTER.side || FILTER.side === 'all' || (FILTER.side === 'bar') === b; };
+  var rows = D.orders.filter(function (o) { return matchF(o, FILTER.reqs) && side(o); });
   if (!rows.length) { m.appendChild(h('div', { class: 'empty' }, 'Nothing here.')); return; }
   rows.forEach(function (o) { m.appendChild(orderCard(o)); });
 }
@@ -500,13 +504,13 @@ function tellChef(msg, n) {
 }
 function supplierLists() {
   var groups = {};
-  D.orders.filter(function (o) { return /requested|approved/.test(o.status); }).forEach(function (o) { var it = item(o.item_id), s = sup(o.supplier_id || it.supplier_id) || 'No supplier set'; (groups[s] = groups[s] || []).push(o); });
+  D.orders.filter(function (o) { return /requested|approved/.test(o.status); }).forEach(function (o) { var it = item(o.item_id), s = (it.category === 'Bar' ? '🍹 Bar — ' : '') + (sup(o.supplier_id || it.supplier_id) || 'No supplier set'); (groups[s] = groups[s] || []).push(o); });
   var body = h('div', null, h('h2', { class: 'gold-t', style: 'margin:0 0 6px' }, 'Order lists by supplier'), h('p', { class: 'small muted' }, 'Copy and text it to the supplier, or use it while shopping. Tap ✓ Bought on each item in the list as you get it (with the price) — that builds the cost report.'));
   Object.keys(groups).forEach(function (s) {
     var os = groups[s], d = new Date().toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
     var text = 'Videsi Bar & Grill — order ' + d + '\n' + os.map(function (o) { var it = item(o.item_id); return '• ' + it.name + ' — ' + fmtQ(o.qty) + ' ' + it.unit + (o.note ? ' (' + o.note + ')' : ''); }).join('\n') + '\nDeliver to 146 King St W, Kitchener. Thank you!';
     var ta = h('textarea', { readonly: true, rows: Math.min(10, os.length + 3) }); ta.value = text;
-    var supObj = D.suppliers.find(function (x) { return x.name === s; });
+    var supObj = D.suppliers.find(function (x) { return x.name === s.replace(/^🍹 Bar — /, ''); });
     body.appendChild(h('div', { class: 'card' }, h('div', { class: 'row' }, h('b', { class: 'grow' }, s), supObj && supObj.phone ? h('span', { class: 'small muted' }, supObj.phone) : null), ta,
       h('div', { class: 'row wrap', style: 'margin-top:8px' },
         h('button', { class: 'sm grow', onclick: function () { (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { toast('Copied'); }, function () { ta.select(); document.execCommand('copy'); toast('Copied'); }); } }, 'Copy'),
@@ -583,6 +587,7 @@ function renderReports(m) {
   }
   m.appendChild(h('div', { class: 'card' }, h('h2', null, 'Kitchen spend'), h('div', { style: 'font-size:30px;font-weight:800' }, money(R.total)),
     h('div', { class: 'small muted' }, R.label + ' · bought supplies with a price. ≈ ' + money(R.total / R.days) + ' per day.' + (R.unpriced ? ' ' + R.unpriced + ' purchases have no price yet.' : '')),
+    R.barTotal ? h('div', { style: 'margin-top:6px' }, '🍳 Kitchen ', h('b', null, money(R.kitchenTotal)), ' · 🍹 Bar ', h('b', null, money(R.barTotal))) : null,
     h('div', { style: 'margin-top:6px' }, 'Thrown out (waste): ', h('b', { class: R.wasteTotal ? 'low' : '' }, money(R.wasteTotal))),
     h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'sm', onclick: exportCsv }, '⬇ Download all orders (Excel / CSV)'))));
   function bars(title, rows, key) {
