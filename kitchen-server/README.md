@@ -1,6 +1,9 @@
 # Videsi Kitchen — supplies & inventory app
 
-`https://videsibarandgrill.com/kitchen.html`. Each person logs in with their own PIN.
+`https://videsibarandgrill.com/kitchen.html`.
+- **Kitchen:** one shared **kitchen code** for the tablet/phones. When someone orders, counts or receives, they **tap their name**
+  (Mr Akash, Mr Ali, Mr Prem, Mr Sucha, Mr Kush), so every line shows who did it.
+- **Mr Akash and Mr Kush** also have a **personal PIN** for buying (✓ Bought with price), costs and settings.
 
 After a cook sends a request, the app offers one-tap **WhatsApp** or **Text** buttons to Akash and Kush
 (whoever is going shopping), with the list already written. They use the phone's own apps, so they're free and need no setup.
@@ -44,7 +47,9 @@ when it's due. The regular order list makes itself.
    - `ANTHROPIC_API_KEY`: type **Secret**, optional. The same kind of key as `videsi-review` (you can reuse it). Without it, the AI buttons are hidden.
 5. Open `https://videsibarandgrill.com/kitchen.html` → log in with `OWNER_PIN`:
    - **Items & team → Edit** (your own row): name "Mr Kush (GM)", mobile 519-221-7262.
-   - **+ Add person**: Mr Akash → *Executive chef*, mobile 709-341-7937; Mr Ali, Mr Prem, Mr Sucha → *Cook*. Give each their own PIN. They keep it private.
+   - **🔑 Kitchen code** → set the code the kitchen will use (must be different from your own PIN).
+   - **+ Add person**: Mr Akash → *Executive chef*, mobile 709-341-7937, with his own personal PIN.
+     Mr Ali, Mr Prem, Mr Sucha → *Cook*, name only (no PIN needed).
    - Optional: **Load starter list** (~80 common items). Otherwise just start ordering and the list builds itself.
 6. On the kitchen tablet/phones: open the page → Chrome ⋮ → **Add to Home screen**.
 
@@ -53,4 +58,4 @@ when it's due. The regular order list makes itself.
 - During the day: anyone adds what's needed → Akash buys → **✓ Bought** with the price.
 - Answer any **🧊 Check if still good** cards.
 
-Never put the PINs or the API key in the website files.
+Never put the PINs, the kitchen code or the API key in the website files.

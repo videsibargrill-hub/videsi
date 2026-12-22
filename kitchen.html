@@ -14,7 +14,7 @@
 :root{--bg:#0b1f15;--card:#12301f;--card2:#0e2719;--line:#2a4a36;--gold:#e8cf8e;--gold2:#c9a45c;--txt:#f4efe2;--muted:#a9b8ad;--red:#e5484d;--green:#3ccf7a;--blue:#6fb3ff;--amber:#f0b44c}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
 button,input,select,textarea{font:inherit;color:inherit}
-button{cursor:pointer;border:0;border-radius:12px;padding:11px 14px;font-weight:700;background:var(--card2);border:1px solid var(--line)}
+button{cursor:pointer;border:0;border-radius:12px;padding:11px 14px;font-weight:700;background:var(--card2);border:1px solid var(--line);color:var(--txt)}
 button.gold{background:var(--gold);color:#13251a;border-color:var(--gold)}
 button.ok{background:var(--green);color:#06210f;border-color:var(--green)}
 button.bad{background:transparent;color:#ff9a9a;border-color:#6b2b2d}
@@ -95,7 +95,7 @@ label.f>input,label.f>select{margin-top:4px}
   <div class="lbox">
     <div style="font-size:42px">🧑‍🍳</div>
     <h1>Videsi Kitchen</h1>
-    <p class="muted">Supplies & inventory. Enter your own PIN.</p>
+    <p class="muted">Supplies & inventory. Enter the kitchen code.</p>
     <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="• • • •" aria-label="Your PIN">
     <div class="pad" id="pad"></div>
     <button class="gold big" id="go">Log in</button>
@@ -144,7 +144,9 @@ function h(tag, attrs) {
 }
 function toast(msg, bad) { var t = h('div', { class: 'toast' + (bad ? ' bad' : '') }, msg); document.body.appendChild(t); setTimeout(function () { t.remove(); }, 2600); }
 
+var ACTOR = null; // on the shared kitchen code: who is doing this action (picked each time)
 function api(path, body, raw) {
+  if (body && D && D.me.shared && ACTOR) body = Object.assign({ as_user: ACTOR }, body);
   return fetch(API + path, { method: body ? 'POST' : 'GET', headers: { 'X-Token': TOKEN, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
     .then(function (r) {
       if (raw && r.ok) return r;
@@ -175,6 +177,15 @@ function lastOrdered(id) { var r = (D.lastOrdered || []).find(function (x) { ret
 function lastCount(id) { return (D.lastCounts || []).find(function (x) { return x.item_id === id; }); }
 function stockOf(id) { return REPORT && REPORT.stock.find(function (s) { return s.item_id === id; }); }
 
+// ---------- "Who are you?" on the shared kitchen code ----------
+function people() { return D.users.filter(function (u) { return u.active && !u.shared; }); }
+function asWho(title, cb) {
+  if (!D.me.shared) { ACTOR = null; cb(); return; }
+  var grid = h('div', { class: 'grid2' });
+  people().forEach(function (u) { grid.appendChild(h('button', { class: 'gold', style: 'padding:16px;font-size:18px', onclick: function () { ACTOR = u.id; closeDlg(); cb(); } }, u.name)); });
+  openDlg(h('div', null, h('h2', { class: 'gold-t', style: 'margin:0 0 4px' }, 'Who is this?'), h('p', { class: 'muted', style: 'margin:0 0 12px' }, title), grid, h('button', { style: 'width:100%;margin-top:10px', onclick: closeDlg }, 'Cancel')));
+}
+
 // ---------- login ----------
 (function () {
   var pad = $('pad');
@@ -203,7 +214,7 @@ $('refresh').onclick = function () { load(true); };
 function start() { $('login').classList.add('hide'); $('app').classList.remove('hide'); load(true); }
 function load(withReport) {
   return api('/data').then(function (d) {
-    D = d; $('who').textContent = d.me.name + ' · ' + roleName(d.me.role);
+    D = d; $('who').textContent = d.me.shared ? 'Kitchen (shared code)' : d.me.name + ' · ' + roleName(d.me.role);
     if (withReport || !REPORT) return api(reportPath()).then(function (r) { REPORT = r; }).catch(function () {});
   }).then(render).catch(function (e) { if (TOKEN) toast(e.message, true); });
 }
@@ -215,9 +226,9 @@ function isTyping() { var a = document.activeElement; return a && /INPUT|TEXTARE
 function render() {
   if (!D) return;
   var toBuy = D.orders.filter(function (o) { return /requested|approved/.test(o.status); }).length;
-  var tabs = [['order', '🛒 Order'], ['requests', '📋 Shopping list', toBuy], ['count', '📦 Stock count'], ['reports', '📊 Reports & AI']];
-  if (isChef()) tabs.push(['settings', '⚙️ Items & team']);
-  if (isMgr() && REPORT && REPORT.alertCount) tabs[3].push(REPORT.alertCount);
+  var tabs = [['order', '🛒 Order'], ['requests', '📋 Shopping list', toBuy], ['count', '📦 Stock count']];
+  if (isChef()) tabs.push(['reports', '📊 Costs', isMgr() && REPORT ? REPORT.alertCount : 0], ['settings', '⚙️ Items & team']);
+  if ((TAB === 'reports' || TAB === 'settings') && !isChef()) TAB = 'order';
   var nav = $('tabs'); nav.textContent = '';
   tabs.forEach(function (t) { nav.appendChild(h('button', { class: TAB === t[0] ? 'on' : '', onclick: function () { TAB = t[0]; render(); window.scrollTo(0, 0); } }, t[1], t[2] ? h('b', null, t[2]) : null)); });
   var m = $('main'); m.textContent = '';
@@ -232,7 +243,8 @@ function renderFresh(m) {
   var list = h('div', { class: 'list' });
   due.forEach(function (f) {
     var it = item(f.item_id);
-    var go = function (result, extra) { api('/fresh', Object.assign({ id: f.id, result: result }, extra || {})).then(function () { toast('Saved ✓'); load(true); }).catch(function (e) { toast(e.message, true); }); };
+    var go = function (result, extra) { asWho('Who checked it?', function () { go2(result, extra); }); };
+    var go2 = function (result, extra) { api('/fresh', Object.assign({ id: f.id, result: result }, extra || {})).then(function () { toast('Saved ✓'); load(true); }).catch(function (e) { toast(e.message, true); }); };
     list.appendChild(h('div', { style: 'flex-wrap:wrap' }, h('div', { class: 'grow', style: 'min-width:160px' }, h('div', { class: 'iname' }, it.name), h('div', { class: 'meta' }, fmtQ(f.received_qty) + ' ' + it.unit + ' bought ' + ago(f.received_at) + (it.shelf_days ? ' · keeps ~' + fmtQ(it.shelf_days) + ' days' : ''))),
       h('button', { class: 'sm ok', onclick: function () { go('good'); } }, 'Still good'),
       h('button', { class: 'sm', onclick: function () { go('used'); } }, 'All used'),
@@ -266,7 +278,7 @@ function renderOrder(m) {
   if (REPORT && REPORT.suggestions.length) {
     var sugg = h('div', { class: 'list' });
     REPORT.suggestions.slice(0, 8).forEach(function (s) {
-      sugg.appendChild(h('div', null, h('div', { class: 'grow' }, h('div', { class: 'iname' }, s.name), h('div', { class: 'meta' }, 'About ' + fmtQ(s.est_on_hand) + ' ' + s.unit + ' left · ' + s.why)),
+      sugg.appendChild(h('div', null, h('div', { class: 'grow' }, h('div', { class: 'iname' }, s.name), h('div', { class: 'meta' }, (s.est_on_hand != null ? 'About ' + fmtQ(s.est_on_hand) + ' ' + s.unit + ' left · ' : '') + s.why)),
         h('button', { class: 'sm', onclick: function () { addCart(s.item_id, s.suggest_qty, 'suggested'); toast('Added ' + s.name); } }, '+ ' + fmtQ(s.suggest_qty) + ' ' + s.unit)));
     });
     m.appendChild(h('div', { class: 'card' }, h('h2', null, '✨ Suggested to order'), h('div', { class: 'small muted' }, 'Learned from stock counts and what the kitchen usually buys.'), sugg));
@@ -303,6 +315,7 @@ function newItem(name) {
   var cat = h('select', null, ['Vegetables', 'Dairy', 'Meat', 'Dry goods', 'Spices', 'Sauces & oil', 'Packaging', 'Cleaning', 'Other'].map(function (c) { return h('option', { value: c }, c); }));
   var nm = h('input', { value: name });
   var save = h('button', { class: 'gold grow', onclick: function () {
+    if (D.me.shared && !ACTOR) { closeDlg(); asWho('Who is adding this item?', function () { newItem(nm.value); }); return; }
     save.disabled = true;
     api('/item/quick', { name: nm.value, unit: unit.value, category: cat.value }).then(function (j) {
       closeDlg(); FILTER.q = '';
@@ -335,6 +348,7 @@ function renderCart() {
 $('cartView').onclick = reviewCart;
 $('cartSend').onclick = reviewCart;
 function reviewCart() {
+  if (D.me.shared) ACTOR = null; // everyone picks their own name for every order
   var body = h('div');
   function draw() {
     body.textContent = '';
@@ -348,13 +362,19 @@ function reviewCart() {
         h('button', { class: 'sm bad', onclick: function () { CART.splice(idx, 1); renderCart(); if (!CART.length) closeDlg(); else draw(); } }, '✕'), h('div', { style: 'flex-basis:100%' }, n)));
     });
     body.appendChild(list);
-    body.appendChild(h('p', { class: 'small muted' }, 'This goes straight onto Chef Akash\'s shopping list — even while he is already at the store.'));
+    if (D.me.shared) {
+      var who = h('div', { class: 'chips', style: 'flex-wrap:wrap' });
+      people().forEach(function (u) { who.appendChild(h('button', { class: 'chip' + (ACTOR === u.id ? ' on' : ''), onclick: function () { ACTOR = u.id; draw(); } }, u.name)); });
+      body.appendChild(h('div', { style: 'margin-top:10px' }, h('b', null, 'Who is ordering?'), who));
+    }
+    body.appendChild(h('p', { class: 'small muted' }, 'This goes straight onto the shopping list for Akash and Kush — even while they are already at the store.'));
     var send = h('button', { class: 'gold grow', onclick: function () {
       var lines = CART.filter(function (c) { return c.qty > 0; });
       if (!lines.length) { toast('Enter quantities', true); return; }
+      if (D.me.shared && !ACTOR) { toast('Tap your name first', true); return; }
       send.disabled = true; send.textContent = 'Sending…';
-      var msg = 'Videsi kitchen — ' + D.me.name + ' needs:\n' + lines.map(function (c) { var it = item(c.item_id); return '• ' + it.name + ' — ' + fmtQ(c.qty) + ' ' + it.unit + (c.note ? ' (' + c.note + ')' : ''); }).join('\n') + '\nFull list: ' + location.origin + '/kitchen.html';
-      api('/order', { lines: lines }).then(function (j) { CART = []; TAB = 'requests'; load(true); tellChef(msg, j.added); })
+      var msg = 'Videsi kitchen — ' + (D.me.shared ? user(ACTOR) : D.me.name) + ' ordered:\n' + lines.map(function (c) { var it = item(c.item_id); return '• ' + it.name + ' — ' + fmtQ(c.qty) + ' ' + it.unit + (c.note ? ' (' + c.note + ')' : ''); }).join('\n') + '\nFull list: ' + location.origin + '/kitchen.html';
+      api('/order', { lines: lines }).then(function (j) { CART = []; TAB = 'requests'; if (D.me.shared) ACTOR = null; load(true); tellChef(msg, j.added); })
         .catch(function (e) { toast(e.message, true); send.disabled = false; send.textContent = 'Send request'; });
     } }, 'Send request');
     body.appendChild(h('div', { class: 'row' }, h('button', { class: 'grow', onclick: closeDlg }, 'Keep adding'), send));
@@ -374,7 +394,7 @@ function renderRequests(m) {
   m.appendChild(chips);
   var approved = D.orders.filter(function (o) { return /requested|approved/.test(o.status); });
   if (FILTER.reqs === 'tobuy') m.appendChild(h('p', { class: 'small muted', style: 'margin:0 0 8px' }, 'Live list — new requests from Ali, Prem, Sucha or Akash show up here automatically. Tap ✓ Bought when it\'s in the cart.'));
-  if (isChef() && approved.length) m.appendChild(h('div', { class: 'card' }, h('div', { class: 'row wrap' }, h('div', { class: 'grow' }, h('b', null, approved.length + ' item(s) to buy. '), h('span', { class: 'muted small' }, 'One clean list per supplier — to text the supplier or take shopping.')), h('button', { class: 'gold', onclick: supplierLists }, '📋 Shopping list by supplier'))));
+  if (isChef() && approved.length && FILTER.reqs === 'tobuy') m.appendChild(h('button', { class: 'gold', style: 'width:100%;margin-bottom:12px', onclick: supplierLists }, '📋 Copy / send the list (by store)'));
   var rows = D.orders.filter(function (o) { return matchF(o, FILTER.reqs); });
   if (!rows.length) { m.appendChild(h('div', { class: 'empty' }, 'Nothing here.')); return; }
   rows.forEach(function (o) { m.appendChild(orderCard(o)); });
@@ -387,15 +407,13 @@ function orderCard(o) {
   if (o.ordered_at) lines.push(h('div', { class: 'meta' }, 'Bought/ordered by ' + user(o.ordered_by) + (sup(o.supplier_id || it.supplier_id) ? ' from ' + sup(o.supplier_id || it.supplier_id) : '') + ' · ' + when(o.ordered_at)));
   if (o.received_at) lines.push(h('div', { class: 'meta' }, 'Received ' + fmtQ(o.received_qty) + ' ' + it.unit + (o.unit_price != null ? ' @ ' + money(o.unit_price) + ' = ' + money(o.unit_price * o.received_qty) : ' (no price)') + ' by ' + user(o.received_by) + ' · ' + when(o.received_at)));
   if (o.note) lines.push(h('div', { class: 'meta gold-t' }, '📝 ' + o.note));
-  var act = function (action, extra) { return api('/order/update', Object.assign({ id: o.id, action: action }, extra || {})).then(function () { toast('Updated ✓'); load(true); }).catch(function (e) { toast(e.message, true); }); };
-  if (/requested|approved/.test(o.status) && isChef()) {
-    acts.appendChild(h('button', { class: 'ok', onclick: function () { receive(o, act, true); } }, '✓ Bought'));
-    acts.appendChild(h('button', { class: 'sm', onclick: function () { markOrdered(o, act); } }, 'Ordered for delivery'));
-  }
+  var act = function (action, extra) { asWho(action === 'cancel' ? 'Who is cancelling?' : 'Who received it?', function () { act2(action, extra); }); };
+  var act2 = function (action, extra) { return api('/order/update', Object.assign({ id: o.id, action: action }, extra || {})).then(function () { toast('Updated ✓'); load(true); }).catch(function (e) { toast(e.message, true); }); };
+  if (/requested|approved/.test(o.status) && isChef()) acts.appendChild(h('button', { class: 'ok', onclick: function () { receive(o, act, true); } }, '✓ Bought'));
   if (o.status === 'ordered' || (o.status === 'approved' && !isChef())) acts.appendChild(h('button', { class: 'ok', onclick: function () { receive(o, act); } }, '📦 Delivery arrived'));
-  if (/requested|approved|ordered/.test(o.status) && (isChef() || o.created_by === D.me.id)) acts.appendChild(h('button', { class: 'bad', onclick: function () { if (confirm('Cancel ' + it.name + '?')) act('cancel'); } }, 'Cancel'));
+  if (/requested|approved|ordered/.test(o.status) && (isChef() || o.created_by === D.me.id || D.me.shared)) acts.appendChild(h('button', { class: 'bad', onclick: function () { if (confirm('Cancel ' + it.name + '?')) act('cancel'); } }, 'Cancel'));
   return h('div', { class: 'ocard' },
-    h('div', { class: 'row' }, h('div', { class: 'grow' }, h('span', { class: 'iname', style: 'font-size:18px' }, it.name), ' ', h('span', { class: 'gold-t', style: 'font-weight:800' }, fmtQ(o.qty) + ' ' + it.unit)), h('span', { class: 'st ' + o.status }, o.status === 'approved' ? 'to buy' : o.status)),
+    h('div', { class: 'row' }, h('div', { class: 'grow' }, h('span', { class: 'iname', style: 'font-size:18px' }, it.name), ' ', h('span', { class: 'gold-t', style: 'font-weight:800' }, fmtQ(o.qty) + ' ' + it.unit)), h('span', { class: 'st ' + o.status }, { requested: 'needed', approved: 'needed', ordered: 'coming', received: 'bought', cancelled: 'cancelled' }[o.status])),
     lines, acts.children.length ? acts : null);
 }
 function markOrdered(o, act) {
@@ -419,7 +437,7 @@ function receive(o, act, bought) {
 }
 // One tap to WhatsApp / text the executive chef with the request (uses the phone's own apps — free, no setup).
 function tellChef(msg, n) {
-  var chefs = D.users.filter(function (u) { return u.active && (u.role === 'chef' || u.role === 'manager') && u.phone && u.id !== D.me.id; });
+  var chefs = D.users.filter(function (u) { return u.active && (u.role === 'chef' || u.role === 'manager') && u.phone && u.id !== D.me.id && u.id !== ACTOR; });
   if (!chefs.length) { closeDlg(); toast('Sent ✓ ' + n + ' item(s)'); return; }
   var body = h('div', null, h('h2', { class: 'gold-t', style: 'margin:0 0 6px' }, 'Sent ✓ ' + n + ' item(s)'), h('p', { class: 'muted' }, 'It is on the shopping list. Also send it to whoever is going shopping:'));
   chefs.forEach(function (c) {
@@ -452,8 +470,13 @@ function supplierLists() {
 // ---------- STOCK COUNT ----------
 function renderCount(m) {
   var active = D.items.filter(function (i) { return i.active; });
-  m.appendChild(h('div', { class: 'card' }, h('h2', null, 'Daily stock count'), h('p', { class: 'muted small', style: 'margin:0' }, 'Count what is on the shelf, walk-in and freezer. You don\'t need to count everything every day — the important items (meat, paneer, dairy, onion, oil) daily are enough. These counts teach the system how fast you use each item.')));
+  m.appendChild(h('div', { class: 'card' }, h('h2', null, 'Daily stock count'), h('p', { class: 'muted small', style: 'margin:0' }, 'Once a day: type how much is left (shelf + walk-in + freezer). Skip anything you are not sure about. This is how the app knows what is running low or missing.')));
   var vals = {};
+  var recent = Date.now() - 30 * 864e5;
+  var main = active.filter(function (i) { return (i.shelf_days && i.shelf_days <= 14) || i.par > 0 || (lastOrdered(i.id) || 0) > recent; });
+  if (!FILTER.allCount && main.length) active = main;
+  m.appendChild(h('div', { class: 'row', style: 'margin-bottom:10px' }, h('span', { class: 'grow muted small' }, FILTER.allCount || !main.length ? 'Showing all ' + active.length + ' items.' : 'Showing ' + active.length + ' main items (fresh stuff + what you buy often).'),
+    main.length ? h('button', { class: 'sm', onclick: function () { FILTER.allCount = !FILTER.allCount; render(); } }, FILTER.allCount ? 'Main items only' : 'Show all') : null));
   var cats = Array.from(new Set(active.map(function (i) { return i.category || 'Other'; })));
   cats.forEach(function (c) {
     var list = h('div', { class: 'list' });
@@ -467,8 +490,8 @@ function renderCount(m) {
   var save = h('button', { class: 'gold big', onclick: function () {
     var lines = Object.keys(vals).filter(function (k) { return vals[k] !== ''; }).map(function (k) { return { item_id: Number(k), qty: Number(vals[k]) }; });
     if (!lines.length) { toast('Enter at least one count', true); return; }
-    save.disabled = true;
-    api('/count', { lines: lines }).then(function (j) { toast('Saved ' + j.saved + ' counts ✓'); load(true); }).catch(function (e) { toast(e.message, true); save.disabled = false; });
+    asWho('Who counted?', function () { save.disabled = true;
+    api('/count', { lines: lines }).then(function (j) { toast('Saved ' + j.saved + ' counts ✓'); load(true); }).catch(function (e) { toast(e.message, true); save.disabled = false; }); });
   } }, 'Save counts');
   m.appendChild(save);
 }
@@ -562,9 +585,16 @@ function renderSettings(m) {
 
   if (isMgr()) {
     var tl = h('div', { class: 'list' });
-    D.users.forEach(function (u) { tl.appendChild(h('div', null, h('div', { class: 'grow' }, h('div', { class: 'iname' + (u.active ? '' : ' muted') }, u.name + (u.active ? '' : ' (off)')), h('div', { class: 'meta' }, roleName(u.role) + (u.phone ? ' · 📱 ' + u.phone.slice(1).replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3') : ''))), u.owner ? h('button', { class: 'sm', onclick: function () { form('Your details', [{ key: 'name', label: 'Name shown in the app', value: u.name }, { key: 'phone', label: 'Your mobile (cooks can WhatsApp/text you the list)', type: 'tel', value: u.phone ? u.phone.slice(1).replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3') : '' }], function (v) { return api('/admin/user', { id: u.id, name: v.name, phone: v.phone }); }); } }, 'Edit') : h('button', { class: 'sm', onclick: function () { editUser(u); } }, 'Edit'))); });
+    D.users.filter(function (u) { return !u.shared; }).forEach(function (u) { tl.appendChild(h('div', null, h('div', { class: 'grow' }, h('div', { class: 'iname' + (u.active ? '' : ' muted') }, u.name + (u.active ? '' : ' (off)')), h('div', { class: 'meta' }, roleName(u.role) + (u.phone ? ' · 📱 ' + u.phone.slice(1).replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3') : ''))), u.owner ? h('button', { class: 'sm', onclick: function () { form('Your details', [{ key: 'name', label: 'Name shown in the app', value: u.name }, { key: 'phone', label: 'Your mobile (cooks can WhatsApp/text you the list)', type: 'tel', value: u.phone ? u.phone.slice(1).replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3') : '' }], function (v) { return api('/admin/user', { id: u.id, name: v.name, phone: v.phone }); }); } }, 'Edit') : h('button', { class: 'sm', onclick: function () { editUser(u); } }, 'Edit'))); });
     m.appendChild(h('div', { class: 'card' }, h('div', { class: 'row' }, h('h2', { class: 'grow' }, 'Team & PINs'), h('button', { class: 'sm gold', onclick: function () { editUser(null); } }, '+ Add person')),
-      h('p', { class: 'small muted', style: 'margin-top:0' }, 'Each cook gets their own PIN so every request shows who asked. Suggested: Akash = Executive chef (buys, edits items; add his mobile 709-341-7937 so cooks can WhatsApp/text him the list). Ali, Prem and Sucha = Cook.'), tl));
+      h('p', { class: 'small muted', style: 'margin-top:0' }, 'Cooks only need a name — they log in with the kitchen code and tap their name. Suggested: Akash = Executive chef (buys, edits items; add his mobile 709-341-7937 so cooks can WhatsApp/text him the list). Ali, Prem and Sucha = Cook.'), tl));
+  }
+  if (isMgr()) {
+    var kc = D.users.find(function (u) { return u.shared; });
+    var kin = h('input', { type: 'password', inputmode: 'numeric', maxlength: '8', placeholder: kc ? 'New code (4–8 digits)' : 'Code (4–8 digits)' });
+    m.appendChild(h('div', { class: 'card', style: 'border-color:var(--gold2)' }, h('h2', null, '🔑 Kitchen code'),
+      h('p', { class: 'small muted', style: 'margin-top:0' }, (kc ? 'Kitchen code is set. ' : 'Not set yet. ') + 'One code for the kitchen tablet/phones. Cooks enter it, then tap their name when they order or count. Change it if someone leaves.'),
+      h('div', { class: 'row' }, h('div', { class: 'grow' }, kin), h('button', { class: 'gold', onclick: function () { api('/admin/kitchen-code', { pin: kin.value }).then(function () { toast('Kitchen code saved ✓'); kin.value = ''; load(false); }).catch(function (e) { toast(e.message, true); }); } }, kc ? 'Change' : 'Set code'))));
   }
   var sl = h('div', { class: 'list' });
   D.suppliers.forEach(function (s) { sl.appendChild(h('div', null, h('div', { class: 'grow' }, h('div', { class: 'iname' + (s.active ? '' : ' muted') }, s.name), h('div', { class: 'meta' }, [s.phone, s.email].filter(Boolean).join(' · ') || '—')), h('button', { class: 'sm', onclick: function () { editSupplier(s); } }, 'Edit'))); });
@@ -611,7 +641,7 @@ function editUser(u) {
   form(u ? 'Edit ' + u.name : 'Add person', [
     { key: 'name', label: 'Name', value: u && u.name, ph: 'e.g. Mr Ali' },
     { key: 'role', label: 'Role', value: u ? u.role : 'cook', options: [['cook', 'Cook — request, count, receive'], ['chef', 'Executive chef — also approve, buy, edit items & suppliers'], ['manager', 'Manager — everything + team + missing-stock warnings']] },
-    { key: 'pin', label: u ? 'New PIN (leave empty to keep)' : 'PIN (4–8 digits, only they know it)', type: 'password', mode: 'numeric' },
+    { key: 'pin', label: u ? 'New personal PIN (leave empty to keep)' : 'Personal PIN — only for Akash & managers (cooks: leave empty)', type: 'password', mode: 'numeric' },
     { key: 'phone', label: 'Mobile (for WhatsApp/text — e.g. the chef)', type: 'tel', value: u && u.phone ? u.phone.slice(1).replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3') : '' },
     u ? { key: 'active', label: 'Active (untick when someone leaves)', type: 'checkbox', value: !!u.active } : null,
   ].filter(Boolean), function (v) { return api('/admin/user', Object.assign({ id: u ? u.id : null }, v, { pin: v.pin || null })); });

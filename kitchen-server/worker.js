@@ -78,6 +78,13 @@ export default {
 
       const me = await auth(env, req);
       if (!me) return json({ error: 'Please log in again (PIN).' }, 401);
+      // Shared kitchen code: the person picks their name; it is saved as who did it. Permissions stay "cook".
+      me.actor = me.id;
+      if (me.shared && body.as_user) {
+        const a = await env.DB.prepare('SELECT id FROM users WHERE id=? AND active=1 AND (shared IS NULL OR shared=0)').bind(Number(body.as_user)).first();
+        if (a) me.actor = a.id;
+      }
+      if (me.shared && req.method === 'POST' && !['/logout', '/ai/parse', '/ai/ask'].includes(path) && me.actor === me.id) return json({ error: 'Pick your name first.' }, 400);
       const need = (role) => { if (RANK[me.role] < RANK[role]) throw httpErr(403, 'Only the ' + (role === 'chef' ? 'executive chef or manager' : 'manager') + ' can do that.'); };
 
       switch (path) {
@@ -97,6 +104,7 @@ export default {
         case '/admin/item': need('chef'); return json(await saveItem(env, body));
         case '/admin/supplier': need('chef'); return json(await saveSupplier(env, body));
         case '/admin/starter': need('manager'); return json(await loadStarter(env));
+        case '/admin/kitchen-code': need('manager'); return json(await setKitchenCode(env, body));
         default: return json({ error: 'Not found' }, 404);
       }
     } catch (e) {
@@ -121,6 +129,7 @@ const MIGRATIONS = [
   'ALTER TABLE orders ADD COLUMN waste_qty REAL',
   'ALTER TABLE items ADD COLUMN source TEXT',
   'ALTER TABLE users ADD COLUMN phone TEXT',
+  'ALTER TABLE users ADD COLUMN shared INTEGER',
   'ALTER TABLE items ADD COLUMN created_by INTEGER',
   'ALTER TABLE items ADD COLUMN created_at INTEGER',
 ];
@@ -183,7 +192,7 @@ async function auth(env, req) {
   const u = await env.DB.prepare('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires>? AND u.active=1').bind(token, now()).first();
   return u || null;
 }
-const pub = (u) => ({ id: u.id, name: u.name, role: u.role, active: u.active, owner: u.pin_hash === 'owner', phone: u.phone || null });
+const pub = (u) => ({ id: u.id, name: u.name, role: u.role, active: u.active, owner: u.pin_hash === 'owner', phone: u.phone || null, shared: !!u.shared, hasPin: !!u.pin_hash });
 
 async function data(env, me) {
   const since = now() - 21 * 864e5;
@@ -209,6 +218,7 @@ async function data(env, me) {
   };
 }
 
+async function nameOf(env, id) { return ((await env.DB.prepare('SELECT name FROM users WHERE id=?').bind(id).first()) || {}).name || ''; }
 async function createOrders(env, me, body) {
   const lines = Array.isArray(body.lines) ? body.lines.slice(0, 60) : [];
   if (!lines.length) throw httpErr(400, 'Add at least one item.');
@@ -216,11 +226,18 @@ async function createOrders(env, me, body) {
   const t = now();
   const auto = RANK[me.role] >= RANK.chef; // executive chef / manager requests are approved straight away
   const stmts = [];
+  // If the item is already on the shopping list (not bought yet), add to that line instead of making a duplicate.
+  const open = Object.fromEntries((await env.DB.prepare("SELECT id, item_id, note FROM orders WHERE status IN ('requested','approved')").all()).results.map((o) => [o.item_id, o]));
   for (const l of lines) {
     const item = Number(l.item_id), qty = num(l.qty);
     if (!ids.has(item) || !(qty > 0) || qty > 100000) continue;
+    if (open[item]) {
+      const note = [open[item].note, txt(l.note, 140) ? (await nameOf(env, me.actor)) + ': ' + txt(l.note, 140) : null].filter(Boolean).join(' · ').slice(0, 280) || null;
+      stmts.push(env.DB.prepare('UPDATE orders SET qty=qty+?, note=? WHERE id=?').bind(qty, note, open[item].id));
+      continue;
+    }
     stmts.push(env.DB.prepare('INSERT INTO orders (item_id, qty, note, status, created_at, created_by, approved_at, approved_by) VALUES (?,?,?,?,?,?,?,?)')
-      .bind(item, qty, txt(l.note, 140) || null, auto ? 'approved' : 'requested', t, me.id, auto ? t : null, auto ? me.id : null));
+      .bind(item, qty, txt(l.note, 140) || null, auto ? 'approved' : 'requested', t, me.actor, auto ? t : null, auto ? me.actor : null));
   }
   if (!stmts.length) throw httpErr(400, 'Nothing valid to order.');
   await env.DB.batch(stmts);
@@ -252,13 +269,13 @@ async function updateOrder(env, me, body, need) {
     if (price != null && !(price >= 0)) throw httpErr(400, 'Price must be a number.');
     const sup = Number(body.supplier_id) || null;
     const nextCheck = shelf > 0 ? t + Math.max(0.5, shelf - 1) * 864e5 : null; // remind 1 day before the end of its shelf life
-    const stmts = [env.DB.prepare("UPDATE orders SET status='received', received_at=?, received_by=?, received_qty=?, unit_price=?, next_check_at=?, supplier_id=COALESCE(?, supplier_id,(SELECT supplier_id FROM items WHERE id=?)), approved_at=COALESCE(approved_at,?), approved_by=COALESCE(approved_by,?), ordered_at=COALESCE(ordered_at,?), ordered_by=COALESCE(ordered_by,?) WHERE id=?").bind(t, me.id, rq, price, nextCheck, sup, o.item_id, t, me.id, t, me.id, id)];
+    const stmts = [env.DB.prepare("UPDATE orders SET status='received', received_at=?, received_by=?, received_qty=?, unit_price=?, next_check_at=?, supplier_id=COALESCE(?, supplier_id,(SELECT supplier_id FROM items WHERE id=?)), approved_at=COALESCE(approved_at,?), approved_by=COALESCE(approved_by,?), ordered_at=COALESCE(ordered_at,?), ordered_by=COALESCE(ordered_by,?) WHERE id=?").bind(t, me.actor, rq, price, nextCheck, sup, o.item_id, t, me.actor, t, me.actor, id)];
     if (price != null) stmts.push(env.DB.prepare('UPDATE items SET last_price=? WHERE id=?').bind(price, o.item_id));
     await env.DB.batch(stmts);
   } else if (a === 'cancel') {
     if (o.status === 'received' || o.status === 'cancelled') throw httpErr(409, 'Already ' + o.status + '.');
-    if (o.created_by !== me.id) need('chef');
-    await env.DB.prepare("UPDATE orders SET status='cancelled', cancelled_at=?, cancelled_by=? WHERE id=?").bind(t, me.id, id).run();
+    if (o.created_by !== me.actor) need('chef');
+    await env.DB.prepare("UPDATE orders SET status='cancelled', cancelled_at=?, cancelled_by=? WHERE id=?").bind(t, me.actor, id).run();
   } else throw httpErr(400, 'Unknown action.');
   return { ok: true };
 }
@@ -268,7 +285,7 @@ async function saveCounts(env, me, body) {
   const ids = new Set((await env.DB.prepare('SELECT id FROM items').all()).results.map((r) => r.id));
   const t = now();
   const stmts = lines.filter((l) => ids.has(Number(l.item_id)) && num(l.qty) >= 0 && num(l.qty) < 1e6)
-    .map((l) => env.DB.prepare('INSERT INTO counts (item_id, qty, counted_at, counted_by) VALUES (?,?,?,?)').bind(Number(l.item_id), num(l.qty), t, me.id));
+    .map((l) => env.DB.prepare('INSERT INTO counts (item_id, qty, counted_at, counted_by) VALUES (?,?,?,?)').bind(Number(l.item_id), num(l.qty), t, me.actor));
   if (!stmts.length) throw httpErr(400, 'Enter at least one count.');
   await env.DB.batch(stmts);
   return { ok: true, saved: stmts.length };
@@ -280,11 +297,11 @@ async function freshCheck(env, me, b) {
   const o = await env.DB.prepare("SELECT * FROM orders WHERE id=? AND status='received'").bind(Number(b.id)).first();
   if (!o) throw httpErr(404, 'Not found.');
   const t = now();
-  if (b.result === 'good') await env.DB.prepare("UPDATE orders SET fresh_status='good', fresh_at=?, fresh_by=?, next_check_at=? WHERE id=?").bind(t, me.id, t + 864e5, o.id).run();
-  else if (b.result === 'used') await env.DB.prepare("UPDATE orders SET fresh_status='used', fresh_at=?, fresh_by=?, next_check_at=NULL WHERE id=?").bind(t, me.id, o.id).run();
+  if (b.result === 'good') await env.DB.prepare("UPDATE orders SET fresh_status='good', fresh_at=?, fresh_by=?, next_check_at=? WHERE id=?").bind(t, me.actor, t + 864e5, o.id).run();
+  else if (b.result === 'used') await env.DB.prepare("UPDATE orders SET fresh_status='used', fresh_at=?, fresh_by=?, next_check_at=NULL WHERE id=?").bind(t, me.actor, o.id).run();
   else if (b.result === 'waste') {
     const q = num(b.waste_qty) >= 0 ? Math.min(num(b.waste_qty), o.received_qty || 0) : (o.received_qty || 0);
-    await env.DB.prepare("UPDATE orders SET fresh_status='waste', fresh_at=?, fresh_by=?, waste_qty=?, next_check_at=NULL WHERE id=?").bind(t, me.id, q, o.id).run();
+    await env.DB.prepare("UPDATE orders SET fresh_status='waste', fresh_at=?, fresh_by=?, waste_qty=?, next_check_at=NULL WHERE id=?").bind(t, me.actor, q, o.id).run();
   } else throw httpErr(400, 'Unknown result.');
   return { ok: true };
 }
@@ -453,12 +470,26 @@ async function saveUser(env, me, b) {
     await env.DB.prepare('UPDATE users SET name=?, role=?, active=?, pin_hash=COALESCE(?, pin_hash), phone=? WHERE id=?').bind(name || u.name, role, b.active === false || b.active === 0 ? 0 : 1, h, phoneOf(b.phone), u.id).run();
     if (b.active === false || b.active === 0 || h) await env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(u.id).run();
   } else {
-    if (!name || !h) throw httpErr(400, 'Name and PIN are needed.');
+    if (!name) throw httpErr(400, 'Name is needed.');
+    if (!h && role !== 'cook') throw httpErr(400, 'The chef and managers need their own PIN.');
     await env.DB.prepare('INSERT INTO users (name, role, pin_hash, active, created_at, phone) VALUES (?,?,?,1,?,?)').bind(name, role, h, now(), phoneOf(b.phone)).run();
   }
   return { ok: true };
 }
 
+// One shared code for the kitchen tablet/phones. Whoever uses it picks their name for each order / count.
+async function setKitchenCode(env, b) {
+  const pin = String(b.pin || '').trim();
+  if (!/^\d{4,8}$/.test(pin)) throw httpErr(400, 'Code must be 4 to 8 digits.');
+  if (env.OWNER_PIN && pin === String(env.OWNER_PIN)) throw httpErr(400, 'Pick a different code from your own PIN.');
+  const h = await pinHash(env, pin);
+  const k = await env.DB.prepare('SELECT * FROM users WHERE shared=1').first();
+  const clash = await env.DB.prepare('SELECT id FROM users WHERE pin_hash=? AND id<>?').bind(h, k ? k.id : 0).first();
+  if (clash) throw httpErr(409, 'Someone already uses that as a PIN. Pick another.');
+  if (k) { await env.DB.batch([env.DB.prepare('UPDATE users SET pin_hash=?, active=1 WHERE id=?').bind(h, k.id), env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(k.id)]); }
+  else await env.DB.prepare("INSERT INTO users (name, role, pin_hash, active, created_at, shared) VALUES ('Kitchen (shared code)','cook',?,1,?,1)").bind(h, now()).run();
+  return { ok: true };
+}
 function phoneOf(v) { const d = String(v || '').replace(/\D/g, ''); return d.length === 10 ? '1' + d : d.length === 11 && d[0] === '1' ? d : null; }
 
 async function saveItem(env, b) {
@@ -479,7 +510,7 @@ async function createItem(env, me, it, source) {
   const cat = CATS.includes(it.category) ? it.category : 'Other';
   const shelf = num(it.shelf_days) > 0 ? num(it.shelf_days) : null;
   const res = await env.DB.prepare('INSERT INTO items (name, category, unit, par, active, shelf_days, source, created_by, created_at) VALUES (?,?,?,0,1,?,?,?,?)')
-    .bind(name, cat, txt(it.unit, 20) || 'unit', shelf, source, me.id, now()).run();
+    .bind(name, cat, txt(it.unit, 20) || 'unit', shelf, source, me.actor || me.id, now()).run();
   return res.meta.last_row_id;
 }
 async function quickItem(env, me, b) {
