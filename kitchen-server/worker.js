@@ -54,6 +54,12 @@ const STARTER = [
 ];
 
 export default {
+  // Every minute: forward new Videsi Orders alerts (bookings, website orders, calls, inquiries) to WhatsApp.
+  async scheduled(event, env, ctx) {
+    if (!env.DB || !env.STAFF_ALERTS) return;
+    await ensureSchema(env);
+    ctx.waitUntil(forwardStaffAlerts(env).catch(() => {}));
+  },
   async fetch(req, env, ctx) {
     const site = env.SITE || 'https://videsibarandgrill.com';
     const origin = req.headers.get('Origin') || '';
@@ -354,6 +360,18 @@ async function orderAlert(env, me, body) {
   for (const d of dead) await env.DB.prepare('DELETE FROM push_subs WHERE endpoint=?').bind(d).run();
   await staffAppAlert(env, who, list);
   await whatsappAlert(env, '🛒 Videsi kitchen — ' + who + ' ordered:\n' + list.map((x) => '• ' + x).join('\n') + '\nhttps://videsibarandgrill.com/kitchen.html');
+}
+async function forwardStaffAlerts(env) {
+  const last = Number(((await env.DB.prepare("SELECT v FROM settings WHERE k='wa_last'").first()) || {}).v || 0);
+  const feed = (await env.STAFF_ALERTS.get('feed', 'json')) || [];
+  const newest = feed.reduce((m, e) => Math.max(m, e.ts || 0), last);
+  if (!last) { await env.DB.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES ('wa_last', ?)").bind(String(newest || now())).run(); return; } // first run: start from now
+  const fresh = feed.filter((e) => e.ts > last && e.kind !== 'kitchen' && e.kind !== 'test').sort((a, b) => a.ts - b.ts).slice(0, 10);
+  await env.DB.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES ('wa_last', ?)").bind(String(newest)).run();
+  for (const e of fresh) {
+    const ph = e.phone && String(e.phone).length === 10 ? '\n📞 ' + String(e.phone).replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3') : '';
+    await whatsappAlert(env, 'Videsi — ' + e.title + (e.name ? '\n' + e.name : '') + ph + ((e.lines || []).length ? '\n' + e.lines.slice(0, 12).join('\n') : '') + (e.total ? '\n' + e.total : '') + '\nOpen Videsi Orders to respond.');
+  }
 }
 // WhatsApp via CallMeBot (free): each person with a phone + their own CallMeBot key gets every order.
 async function whatsappAlert(env, text) {
