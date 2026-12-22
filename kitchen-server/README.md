@@ -2,6 +2,9 @@
 
 `https://videsibarandgrill.com/kitchen.html`. Each person logs in with their own PIN.
 
+After a cook sends a request, the app offers one-tap **WhatsApp** or **Text** buttons to Akash and Kush
+(whoever is going shopping), with the list already written. They use the phone's own apps, so they're free and need no setup.
+
 **Who does what**
 - **Cooks (Mr Ali, Mr Prem, Mr Sucha):** add what the kitchen needs (tap items, or type it in any words with ✨ AI),
   do the daily stock count, tap **Delivery arrived** when a supplier delivers, and answer the freshness reminders.
@@ -40,8 +43,8 @@ when it's due. The regular order list makes itself.
    - `SITE`: `https://videsibarandgrill.com`
    - `ANTHROPIC_API_KEY`: type **Secret**, optional. The same kind of key as `videsi-review` (you can reuse it). Without it, the AI buttons are hidden.
 5. Open `https://videsibarandgrill.com/kitchen.html` → log in with `OWNER_PIN`:
-   - **Items & team → Rename** yourself to "Mr Kush (GM)".
-   - **+ Add person**: Mr Akash → *Executive chef*; Mr Ali, Mr Prem, Mr Sucha → *Cook*. Give each their own PIN. They keep it private.
+   - **Items & team → Edit** (your own row): name "Mr Kush (GM)", mobile 519-221-7262.
+   - **+ Add person**: Mr Akash → *Executive chef*, mobile 709-341-7937; Mr Ali, Mr Prem, Mr Sucha → *Cook*. Give each their own PIN. They keep it private.
    - Optional: **Load starter list** (~80 common items). Otherwise just start ordering and the list builds itself.
 6. On the kitchen tablet/phones: open the page → Chrome ⋮ → **Add to Home screen**.
 

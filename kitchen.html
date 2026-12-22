@@ -353,7 +353,8 @@ function reviewCart() {
       var lines = CART.filter(function (c) { return c.qty > 0; });
       if (!lines.length) { toast('Enter quantities', true); return; }
       send.disabled = true; send.textContent = 'Sending…';
-      api('/order', { lines: lines }).then(function (j) { toast('Sent ✓ ' + j.added + ' item(s)'); CART = []; closeDlg(); TAB = 'requests'; load(true); })
+      var msg = 'Videsi kitchen — ' + D.me.name + ' needs:\n' + lines.map(function (c) { var it = item(c.item_id); return '• ' + it.name + ' — ' + fmtQ(c.qty) + ' ' + it.unit + (c.note ? ' (' + c.note + ')' : ''); }).join('\n') + '\nFull list: ' + location.origin + '/kitchen.html';
+      api('/order', { lines: lines }).then(function (j) { CART = []; TAB = 'requests'; load(true); tellChef(msg, j.added); })
         .catch(function (e) { toast(e.message, true); send.disabled = false; send.textContent = 'Send request'; });
     } }, 'Send request');
     body.appendChild(h('div', { class: 'row' }, h('button', { class: 'grow', onclick: closeDlg }, 'Keep adding'), send));
@@ -415,6 +416,19 @@ function receive(o, act, bought) {
     h('label', { class: 'f' }, 'Where from?', ss),
     h('p', { class: 'small muted' }, 'The price builds your food-cost reports. Leave it empty if you don\'t know — the manager can fix it later.'),
     h('div', { class: 'row' }, h('button', { class: 'grow', onclick: closeDlg }, 'Back'), h('button', { class: 'ok grow', onclick: function () { closeDlg(); act('receive', { received_qty: Number(q.value), unit_price: p.value === '' ? null : Number(p.value), supplier_id: ss.value || null }); } }, 'Save'))));
+}
+// One tap to WhatsApp / text the executive chef with the request (uses the phone's own apps — free, no setup).
+function tellChef(msg, n) {
+  var chefs = D.users.filter(function (u) { return u.active && (u.role === 'chef' || u.role === 'manager') && u.phone && u.id !== D.me.id; });
+  if (!chefs.length) { closeDlg(); toast('Sent ✓ ' + n + ' item(s)'); return; }
+  var body = h('div', null, h('h2', { class: 'gold-t', style: 'margin:0 0 6px' }, 'Sent ✓ ' + n + ' item(s)'), h('p', { class: 'muted' }, 'It is on the shopping list. Also send it to whoever is going shopping:'));
+  chefs.forEach(function (c) {
+    body.appendChild(h('div', { class: 'row', style: 'margin-bottom:8px' },
+      h('a', { class: 'grow', href: 'https://wa.me/' + c.phone + '?text=' + encodeURIComponent(msg), target: '_blank', rel: 'noopener', style: 'text-decoration:none' }, h('button', { class: 'ok', style: 'width:100%' }, 'WhatsApp ' + c.name)),
+      h('a', { class: 'grow', href: 'sms:+' + c.phone + '?&body=' + encodeURIComponent(msg), style: 'text-decoration:none' }, h('button', { style: 'width:100%' }, 'Text ' + c.name))));
+  });
+  body.appendChild(h('button', { style: 'width:100%', onclick: closeDlg }, 'No, done'));
+  openDlg(body);
 }
 function supplierLists() {
   var groups = {};
@@ -548,9 +562,9 @@ function renderSettings(m) {
 
   if (isMgr()) {
     var tl = h('div', { class: 'list' });
-    D.users.forEach(function (u) { tl.appendChild(h('div', null, h('div', { class: 'grow' }, h('div', { class: 'iname' + (u.active ? '' : ' muted') }, u.name + (u.active ? '' : ' (off)')), h('div', { class: 'meta' }, roleName(u.role))), u.owner ? h('button', { class: 'sm', onclick: function () { form('Your name', [{ key: 'name', label: 'Name shown in the app', value: u.name }], function (v) { return api('/admin/user', { id: u.id, name: v.name }); }); } }, 'Rename') : h('button', { class: 'sm', onclick: function () { editUser(u); } }, 'Edit'))); });
+    D.users.forEach(function (u) { tl.appendChild(h('div', null, h('div', { class: 'grow' }, h('div', { class: 'iname' + (u.active ? '' : ' muted') }, u.name + (u.active ? '' : ' (off)')), h('div', { class: 'meta' }, roleName(u.role) + (u.phone ? ' · 📱 ' + u.phone.slice(1).replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3') : ''))), u.owner ? h('button', { class: 'sm', onclick: function () { form('Your details', [{ key: 'name', label: 'Name shown in the app', value: u.name }, { key: 'phone', label: 'Your mobile (cooks can WhatsApp/text you the list)', type: 'tel', value: u.phone ? u.phone.slice(1).replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3') : '' }], function (v) { return api('/admin/user', { id: u.id, name: v.name, phone: v.phone }); }); } }, 'Edit') : h('button', { class: 'sm', onclick: function () { editUser(u); } }, 'Edit'))); });
     m.appendChild(h('div', { class: 'card' }, h('div', { class: 'row' }, h('h2', { class: 'grow' }, 'Team & PINs'), h('button', { class: 'sm gold', onclick: function () { editUser(null); } }, '+ Add person')),
-      h('p', { class: 'small muted', style: 'margin-top:0' }, 'Each cook gets their own PIN so every request shows who asked. Suggested: Akash = Executive chef (approves, buys, edits items). Ali, Prem and Sucha = Cook.'), tl));
+      h('p', { class: 'small muted', style: 'margin-top:0' }, 'Each cook gets their own PIN so every request shows who asked. Suggested: Akash = Executive chef (buys, edits items; add his mobile 709-341-7937 so cooks can WhatsApp/text him the list). Ali, Prem and Sucha = Cook.'), tl));
   }
   var sl = h('div', { class: 'list' });
   D.suppliers.forEach(function (s) { sl.appendChild(h('div', null, h('div', { class: 'grow' }, h('div', { class: 'iname' + (s.active ? '' : ' muted') }, s.name), h('div', { class: 'meta' }, [s.phone, s.email].filter(Boolean).join(' · ') || '—')), h('button', { class: 'sm', onclick: function () { editSupplier(s); } }, 'Edit'))); });
@@ -598,6 +612,7 @@ function editUser(u) {
     { key: 'name', label: 'Name', value: u && u.name, ph: 'e.g. Mr Ali' },
     { key: 'role', label: 'Role', value: u ? u.role : 'cook', options: [['cook', 'Cook — request, count, receive'], ['chef', 'Executive chef — also approve, buy, edit items & suppliers'], ['manager', 'Manager — everything + team + missing-stock warnings']] },
     { key: 'pin', label: u ? 'New PIN (leave empty to keep)' : 'PIN (4–8 digits, only they know it)', type: 'password', mode: 'numeric' },
+    { key: 'phone', label: 'Mobile (for WhatsApp/text — e.g. the chef)', type: 'tel', value: u && u.phone ? u.phone.slice(1).replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3') : '' },
     u ? { key: 'active', label: 'Active (untick when someone leaves)', type: 'checkbox', value: !!u.active } : null,
   ].filter(Boolean), function (v) { return api('/admin/user', Object.assign({ id: u ? u.id : null }, v, { pin: v.pin || null })); });
 }

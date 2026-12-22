@@ -120,6 +120,7 @@ const MIGRATIONS = [
   'ALTER TABLE orders ADD COLUMN fresh_by INTEGER',
   'ALTER TABLE orders ADD COLUMN waste_qty REAL',
   'ALTER TABLE items ADD COLUMN source TEXT',
+  'ALTER TABLE users ADD COLUMN phone TEXT',
   'ALTER TABLE items ADD COLUMN created_by INTEGER',
   'ALTER TABLE items ADD COLUMN created_at INTEGER',
 ];
@@ -128,7 +129,7 @@ async function ensureSchema(env) {
   if (schemaReady) return;
   await env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s)));
   const cols = {};
-  for (const t of ['items', 'orders']) cols[t] = new Set((await env.DB.prepare(`PRAGMA table_info(${t})`).all()).results.map((c) => c.name));
+  for (const t of ['items', 'orders', 'users']) cols[t] = new Set((await env.DB.prepare(`PRAGMA table_info(${t})`).all()).results.map((c) => c.name));
   for (const m of MIGRATIONS) { const [, t, c] = /ALTER TABLE (\w+) ADD COLUMN (\w+)/.exec(m); if (!cols[t].has(c)) await env.DB.prepare(m).run(); }
   schemaReady = true;
 }
@@ -182,7 +183,7 @@ async function auth(env, req) {
   const u = await env.DB.prepare('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires>? AND u.active=1').bind(token, now()).first();
   return u || null;
 }
-const pub = (u) => ({ id: u.id, name: u.name, role: u.role, active: u.active, owner: u.pin_hash === 'owner' });
+const pub = (u) => ({ id: u.id, name: u.name, role: u.role, active: u.active, owner: u.pin_hash === 'owner', phone: u.phone || null });
 
 async function data(env, me) {
   const since = now() - 21 * 864e5;
@@ -448,15 +449,17 @@ async function saveUser(env, me, b) {
   if (b.id) {
     const u = await env.DB.prepare('SELECT * FROM users WHERE id=?').bind(Number(b.id)).first();
     if (!u) throw httpErr(404, 'Not found.');
-    if (u.pin_hash === 'owner') { await env.DB.prepare('UPDATE users SET name=? WHERE id=?').bind(name || u.name, u.id).run(); return { ok: true }; }
-    await env.DB.prepare('UPDATE users SET name=?, role=?, active=?, pin_hash=COALESCE(?, pin_hash) WHERE id=?').bind(name || u.name, role, b.active === false || b.active === 0 ? 0 : 1, h, u.id).run();
+    if (u.pin_hash === 'owner') { await env.DB.prepare('UPDATE users SET name=?, phone=? WHERE id=?').bind(name || u.name, phoneOf(b.phone), u.id).run(); return { ok: true }; }
+    await env.DB.prepare('UPDATE users SET name=?, role=?, active=?, pin_hash=COALESCE(?, pin_hash), phone=? WHERE id=?').bind(name || u.name, role, b.active === false || b.active === 0 ? 0 : 1, h, phoneOf(b.phone), u.id).run();
     if (b.active === false || b.active === 0 || h) await env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(u.id).run();
   } else {
     if (!name || !h) throw httpErr(400, 'Name and PIN are needed.');
-    await env.DB.prepare('INSERT INTO users (name, role, pin_hash, active, created_at) VALUES (?,?,?,1,?)').bind(name, role, h, now()).run();
+    await env.DB.prepare('INSERT INTO users (name, role, pin_hash, active, created_at, phone) VALUES (?,?,?,1,?,?)').bind(name, role, h, now(), phoneOf(b.phone)).run();
   }
   return { ok: true };
 }
+
+function phoneOf(v) { const d = String(v || '').replace(/\D/g, ''); return d.length === 10 ? '1' + d : d.length === 11 && d[0] === '1' ? d : null; }
 
 async function saveItem(env, b) {
   const name = txt(b.name, 60);
