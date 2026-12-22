@@ -42,7 +42,6 @@ when it's due. The regular order list makes itself.
 3. Worker → **Settings → Bindings → Add → D1 database**: variable name `DB`, database `videsi-kitchen`.
 4. Worker → **Settings → Variables and Secrets** → Add:
    - `OWNER_PIN`: type **Secret**, your own GM PIN (4–8 digits). Different from the cooks' PINs.
-   - `PIN_SALT`: type **Secret**, any long random text (e.g. 30 random letters). Set it once and **never change it**.
    - `SITE`: `https://videsibarandgrill.com`
    - `ANTHROPIC_API_KEY`: type **Secret**, optional. The same kind of key as `videsi-review` (you can reuse it). Without it, the AI buttons are hidden.
 5. Open `https://videsibarandgrill.com/kitchen.html` → log in with `OWNER_PIN`:

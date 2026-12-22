@@ -13,7 +13,7 @@
 // Bindings / variables (Worker -> Settings):
 //   DB                 D1 database binding (database "videsi-kitchen"). Tables are created automatically.
 //   OWNER_PIN          (Secret) owner/manager PIN. First login with it creates the "Owner" account.
-//   PIN_SALT           (Secret) any long random text. Set it once and never change it (PINs are stored hashed with it).
+//   PIN_SALT           (Secret, optional) leave unset: a random one is created and kept in the database.
 //   ANTHROPIC_API_KEY  (Secret, optional) enables the AI features. Without it, everything else still works.
 //   SITE               (Text) https://videsibarandgrill.com
 //   AI_DAILY_CAP       (Text, optional) default 200 AI calls per day.
@@ -34,6 +34,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS counts (id INTEGER PRIMARY KEY AUTOINCREMENT, item_id INTEGER NOT NULL, qty REAL NOT NULL, counted_at INTEGER NOT NULL, counted_by INTEGER)`,
   `CREATE INDEX IF NOT EXISTS counts_item ON counts(item_id, counted_at)`,
   `CREATE TABLE IF NOT EXISTS throttle (k TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT)`,
 ];
 
 // A starting list for a Punjabi + Desi Chinese kitchen. The manager edits it (units, par levels, suppliers) in the app.
@@ -147,7 +148,19 @@ async function sha(s) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
   return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
 }
-const pinHash = (env, pin) => sha('videsi-kitchen:' + (env.PIN_SALT || '') + ':' + pin);
+// PINs are stored hashed with a secret salt. If PIN_SALT isn't set, one is made once and kept in the database.
+let saltCache = null;
+async function salt(env) {
+  if (env.PIN_SALT) return env.PIN_SALT;
+  if (saltCache) return saltCache;
+  let row = await env.DB.prepare("SELECT v FROM settings WHERE k='salt'").first();
+  if (!row) {
+    await env.DB.prepare("INSERT OR IGNORE INTO settings (k, v) VALUES ('salt', ?)").bind(crypto.randomUUID() + crypto.randomUUID()).run();
+    row = await env.DB.prepare("SELECT v FROM settings WHERE k='salt'").first();
+  }
+  return (saltCache = row.v);
+}
+const pinHash = async (env, pin) => sha('videsi-kitchen:' + (await salt(env)) + ':' + pin);
 
 async function throttle(env, key, max, windowMs) {
   const row = await env.DB.prepare('SELECT n, until FROM throttle WHERE k=?').bind(key).first();
