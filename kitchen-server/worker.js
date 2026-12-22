@@ -342,7 +342,7 @@ async function orderAlert(env, me, body) {
   if (!list.length) return;
   const who = await nameOf(env, me.actor);
   await env.DB.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES ('last_alert', ?)").bind(JSON.stringify({ title: '🛒 ' + who + ' ordered ' + list.length + ' item(s)', body: list.join(', ').slice(0, 300), ts: now() })).run();
-  const subs = (await env.DB.prepare('SELECT endpoint FROM push_subs WHERE user_id IS NULL OR user_id <> ?').bind(me.actor).all()).results;
+  const subs = (await env.DB.prepare('SELECT endpoint FROM push_subs').all()).results; // every alert phone gets every order
   const dead = [];
   await Promise.all(subs.map(async (s) => {
     try {
