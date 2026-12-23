@@ -18,13 +18,13 @@ const HST = 1300000; // 13% in Clover's rate format (10% = 1000000)
 
 export default {
   // Cron trigger (every minute): re-alert phones when nobody tapped "Got it" for 5 minutes
-  async scheduled(event, env, ctx) { ctx.waitUntil(remindUnanswered(env)); },
+  async scheduled(event, env, ctx) { ctx.waitUntil(heal(env, event).catch(() => {}).then(() => remindUnanswered(env))); },
   async fetch(req, env, ctx) {
     const site = env.SITE || 'https://videsibarandgrill.com';
     const cors = {
       'Access-Control-Allow-Origin': site,
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, X-Staff-Pin',
+      'Access-Control-Allow-Headers': 'Content-Type, X-Staff-Pin, X-Staff-Dev',
     };
     const reply = (obj, status = 200) =>
       new Response(JSON.stringify(obj), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -377,26 +377,80 @@ async function notify(env, ctx, ev) {
   const all = Promise.all(jobs);
   if (ctx && ctx.waitUntil) ctx.waitUntil(all); else await all;
 }
-async function feedGet(env) { return (await env.ALERTS.get('feed', 'json')) || []; }
+async function feedGet(env) { return remember((await env.ALERTS.get('feed', 'json')) || []); }
+// ---------- Safety copies ----------
+// 'feed' and 'bookings' are whole lists: two saves at the same moment can lose one. Every changed item is also saved
+// on its own for 1 hour (j:f:<id>, j:b:<id>); every 5 min heal() puts back anything that went missing.
+const WAS = new WeakMap();
+function remember(list) { list.forEach((x) => WAS.set(x, JSON.stringify(x))); return list; }
+async function journal(env, t, items) {
+  await Promise.all(items.map((x) => env.ALERTS.put('j:' + t + ':' + x.id, JSON.stringify(x), { expirationTtl: 3600 }).catch(() => {})));
+}
+async function keepCopies(env, t, list) {
+  const ch = list.filter((x) => WAS.get(x) !== JSON.stringify(x));
+  ch.forEach((x) => { x.u = Date.now(); });
+  await journal(env, t, ch);
+}
+async function feedPut(env, feed) { await keepCopies(env, 'f', feed); await env.ALERTS.put('feed', JSON.stringify(feed)); }
+async function heal(env, event) {
+  if (!env.ALERTS || Math.floor(((event && event.scheduledTime) || Date.now()) / 60000) % 5) return;
+  const keys = (await env.ALERTS.list({ prefix: 'j:' })).keys.map((k) => k.name);
+  const day = 86400000;
+  for (const [t, key, cut] of [['f', 'feed', (x) => x.ts > Date.now() - 3 * day], ['b', 'bookings', (x) => x.date >= new Date(Date.now() - 90 * day).toISOString().slice(0, 10)]]) {
+    const names = keys.filter((k) => k.startsWith('j:' + t + ':'));
+    if (!names.length) continue;
+    // only copies older than 90 s: the list itself can take up to a minute to show a new save
+    const copies = (await Promise.all(names.map((k) => env.ALERTS.get(k, 'json')))).filter((x) => x && Date.now() - x.u > 90000);
+    const list = (await env.ALERTS.get(key, 'json')) || [];
+    let n = 0;
+    for (const c of copies) {
+      const i = list.findIndex((x) => x.id === c.id);
+      if (c.del) { if (i >= 0) { list.splice(i, 1); n++; } } else if (i < 0) { if (cut(c)) { list.push(c); n++; } } else if ((list[i].u || 0) < c.u) { list[i] = c; n++; }
+    }
+    if (!n) continue;
+    list.sort(t === 'f' ? (a, b) => b.ts - a.ts : (a, b) => (a.date + a.time < b.date + b.time ? -1 : 1));
+    await env.ALERTS.put(key, JSON.stringify(t === 'f' ? list.slice(0, 400) : list.slice(-2000)));
+  }
+}
+// ---------- Known staff devices ----------
+// A device that logged in with the right PIN gets its own signed pass. Wrong PINs typed by someone else on the same Wi-Fi
+// then no longer block it. The right PIN is still needed, and each device has its own limit of 10 wrong tries an hour.
+let devKey;
+async function devSign(env, id) {
+  if (!devKey) {
+    let k = await env.ALERTS.get('devkey');
+    if (!k) { k = newTok() + newTok(); await env.ALERTS.put('devkey', k); }
+    devKey = k;
+  }
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(devKey), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return Array.from(new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(id))).slice(0, 16), (x) => x.toString(16).padStart(2, '0')).join('');
+}
+async function devNew(env) { const id = newTok(); return id + '.' + (await devSign(env, id)); }
+async function devOk(env, t) { const m = /^([0-9a-f]{24})\.([0-9a-f]{32})$/.exec(t || ''); return m && (await devSign(env, m[1])) === m[2] ? m[1] : ''; }
 async function feedPush(env, ev) {
   const cut = Date.now() - 3 * 86400000;
   const feed = (await feedGet(env)).filter((e) => e.ts > cut);
   feed.unshift(ev);
-  await env.ALERTS.put('feed', JSON.stringify(feed.slice(0, 400)));
+  await feedPut(env, feed.slice(0, 400));
 }
 async function staffApi(req, env, reply) {
   if (!env.ALERTS) return reply({ error: 'Alert storage (ALERTS) is not connected on the server yet.' }, 503);
   if (!env.STAFF_PIN) return reply({ error: 'STAFF_PIN is not set on the server yet.' }, 503);
-  const ip = req.headers.get('CF-Connecting-IP') || 'x';
-  const fails = parseInt(await env.ALERTS.get('pinfail:' + ip)) || 0;
+  let ip = req.headers.get('CF-Connecting-IP') || 'x';
+  let fails = parseInt(await env.ALERTS.get('pinfail:' + ip)) || 0;
+  const pass = req.headers.get('X-Staff-Dev') || '', good = String(req.headers.get('X-Staff-Pin') || '') === String(env.STAFF_PIN);
+  if (pass && (fails >= 10 || !good)) {
+    const dev = await devOk(env, pass);
+    if (dev) { ip = 'dev:' + dev; fails = parseInt(await env.ALERTS.get('pinfail:' + ip)) || 0; }
+  }
   if (fails >= 10) return reply({ error: 'Too many wrong PINs. Try again in an hour.' }, 429);
-  if (String(req.headers.get('X-Staff-Pin') || '') !== String(env.STAFF_PIN)) {
+  if (!good) {
     await env.ALERTS.put('pinfail:' + ip, String(fails + 1), { expirationTtl: 3600 });
     return reply({ error: 'Wrong PIN.' }, 401);
   }
   const path = new URL(req.url).pathname;
   if (path === '/staff/vapid') return reply({ key: (await vapidKeys(env)).pub });
-  if (path === '/staff/feed') return reply({ ok: true, now: Date.now(), events: await feedGet(env), bookings: await bookingsGet(env) });
+  if (path === '/staff/feed') return reply({ ok: true, dev: pass ? undefined : await devNew(env).catch(() => undefined), now: Date.now(), events: await feedGet(env), bookings: await bookingsGet(env) });
   if (path === '/staff/sop') return sopApi(req, env, reply);
   if (path === '/staff/sop/feedback') return tasteApi(req, env, reply);
   if (path === '/staff/sop/ai') return aiApi(req, env, reply);
@@ -407,7 +461,7 @@ async function staffApi(req, env, reply) {
     const ids = Array.isArray(b.ids) ? b.ids : [b.id];
     let n = 0;
     feed.forEach((e) => { if (ids.includes(e.id) && !e.ack) { e.ack = { by: String(b.by || 'Staff').slice(0, 30), ts: Date.now() }; n++; } });
-    await env.ALERTS.put('feed', JSON.stringify(feed));
+    await feedPut(env, feed);
     return reply({ ok: true, acked: n });
   }
   const by = String(b.by || 'Staff').slice(0, 30);
@@ -434,7 +488,7 @@ async function staffApi(req, env, reply) {
     if (b.notified) e.notified = (e.notified || []).concat([String(b.notified).slice(0, 40)]);
     if (b.st === 'accepted') e.readyAt = Date.now() + Math.max(5, Math.min(120, parseInt(b.mins, 10) || 20)) * 60000;
     if (!e.ack) e.ack = { by, ts: Date.now() };
-    await env.ALERTS.put('feed', JSON.stringify(feed));
+    await feedPut(env, feed);
     return reply({ ok: true, event: e });
   }
   if (path === '/staff/booking') {
@@ -461,7 +515,7 @@ async function staffApi(req, env, reply) {
     if (b.ackId) {
       const feed = await feedGet(env);
       feed.forEach((e) => { if (e.id === b.ackId && !e.ack) e.ack = { by, ts: Date.now() }; });
-      await env.ALERTS.put('feed', JSON.stringify(feed));
+      await feedPut(env, feed);
     }
     return reply({ ok: true, booking: out });
   }
@@ -505,11 +559,14 @@ async function guestApi(req, env, ctx, reply) {
 }
 
 // Bookings calendar (reservations, private room, catering, corporate) — kept 90 days after the date
-async function bookingsGet(env) { return (await env.ALERTS.get('bookings', 'json')) || []; }
+async function bookingsGet(env) { return remember((await env.ALERTS.get('bookings', 'json')) || []); }
 async function bookingsSave(env, fn) {
   const cut = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10);
   let list = (await bookingsGet(env)).filter((b) => b.date >= cut);
+  const before = list;
   list = fn(list) || list;
+  await keepCopies(env, 'b', list);
+  await journal(env, 'b', before.filter((x) => !list.includes(x)).map((x) => ({ id: x.id, del: 1, u: Date.now() })));
   list.sort((a, b) => (a.date + a.time < b.date + b.time ? -1 : 1));
   await env.ALERTS.put('bookings', JSON.stringify(list.slice(-2000)));
   return list;

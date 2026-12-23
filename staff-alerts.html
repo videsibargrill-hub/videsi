@@ -245,8 +245,10 @@ var KLABEL={reservation:'Table',party:'Private room',catering:'Catering',wedding
 
 function iso(d){return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
 function req(path,body){
-  return fetch(API+path,{method:body?'POST':'GET',headers:{'X-Staff-Pin':PIN,'Content-Type':'text/plain'},body:body?JSON.stringify(body):undefined})
-   .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||('Error '+r.status));return j})});
+  var pass=localStorage.getItem('vs_pass'),send=function(p){var h={'X-Staff-Pin':PIN,'Content-Type':'text/plain'};if(p)h['X-Staff-Dev']=p;return fetch(API+path,{method:body?'POST':'GET',headers:h,body:body?JSON.stringify(body):undefined})};
+  // the pass keeps this device working when someone else on the same Wi-Fi types wrong PINs; reads try again without it in case the server does not know it
+  return send(pass).catch(function(e){if(pass&&!body)return send('');throw e})
+   .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||('Error '+r.status));if(j.dev&&!pass)localStorage.setItem('vs_pass',j.dev);return j})});
 }
 // ---------- lock ----------
 function unlock(){
