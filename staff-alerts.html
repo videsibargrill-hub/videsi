@@ -144,9 +144,9 @@ main{padding:8px 14px 40px;display:grid;grid-template-columns:repeat(auto-fill,m
 .rrow small{display:block;font-size:14px;font-weight:400;color:var(--muted);line-height:1.3;margin-top:2px}.rtop p{margin:5px 0 0;font-size:16px}
 @media(min-width:760px){#rone .rcols{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:0 34px}.rtop{display:grid;grid-template-columns:auto 1fr auto;gap:0 20px;align-items:center;padding:10px 16px}.rtop h1{font-size:28px}.rback{border:2px solid rgba(255,255,255,.6);padding:0 16px;min-height:56px}.rtag{margin:3px 0 3px 6px}.rec h2{margin-top:14px}.rstep{padding:8px 0}.ring1{padding:8px 0}}
 @media(min-width:1000px){.rstep,.ring1{font-size:24px}.rtop h1{font-size:32px}}
-.rsec{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.rsec{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
 .rsec button{padding:12px 8px;min-height:64px;font-size:19px;font-weight:800;line-height:1.15;background:#0e2719;border:2px solid var(--line);color:var(--txt)}.rsec small{display:block;font-size:14px;font-weight:600;margin-top:3px}
-.rsec button.on{background:var(--gold);border-color:var(--gold);color:#13251a}@media(max-width:700px){.rsec button{font-size:16px}}
+.rsec button.on{background:var(--gold);border-color:var(--gold);color:#13251a}@media(max-width:700px){.rsec{grid-template-columns:1fr 1fr}.rsec button{font-size:16px}.rsec button:first-child{grid-column:1/-1}}
 .sph{display:flex;gap:10px;margin:8px 0 14px}.sph img{height:clamp(150px,26vw,300px);min-width:0;object-fit:cover;border-radius:12px;border:2px solid var(--gold2)}.sph img:first-child{flex:16}.sph img+img{flex:5}
 .sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:12px}
 .sc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}.sc h3{margin:0 0 6px;font-size:21px;color:var(--gold);display:flex;align-items:center;gap:10px}
@@ -197,7 +197,7 @@ main{padding:8px 14px 40px;display:grid;grid-template-columns:repeat(auto-fill,m
  </div></div>
 
  <div class="pane hide" id="pRec"><div class="rec">
-  <div class="rsec" id="rsec"><button data-sec="drinks">🍹 Non-Alcoholic Bar Menu<small>Videsi SOP</small></button><button data-sec="service">🍽 Service SOP<small>Videsi</small></button></div>
+  <div class="rsec" id="rsec"><button data-sec="drinks">🍹 Non-Alcoholic Bar Menu<small>Serving recipes · Videsi SOP</small></button><button data-sec="bases">🥣 Base Making<small>Make in the morning</small></button><button data-sec="service">🍽 Service SOP<small>Videsi</small></button></div>
   <div id="rsvc" class="hide"></div>
   <div id="rlist"><input id="rfind" type="search" placeholder="Find a drink" aria-label="Find a drink" autocomplete="off"><div id="rrows"></div></div>
   <div id="rone" class="hide"></div>
@@ -433,6 +433,7 @@ var RECIPES=null,SERVICE=null,recSec='drinks',recBusy=false,REC_LINK={'Gur syrup
 function rtxt(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/&lt;(\/?)b&gt;/g,'<$1b>')}
 function rcol(c){return /^#[0-9a-f]{6}$/i.test(c)?c:'#1d4d22'}
 function rplain(s){return String(s||'').toLowerCase().replace(/<[^>]*>/g,'').replace(/[^a-z0-9]+/g,' ')}
+function isBase(d){return /^Bases/.test(d.sec)||d.id==='gur-syrup'}
 function recOk(l){return Array.isArray(l)&&l.length>0&&l.every(function(d){return d&&d.id&&d.t&&Array.isArray(d.v)&&d.v.length&&d.v.every(function(v){return Array.isArray(v.ing)&&Array.isArray(v.st)})})}
 function svcOk(x){return !!x&&Array.isArray(x.steps)&&x.steps.length>0&&x.steps.every(function(t){return t&&t.t&&Array.isArray(t.l)})}
 function sopSet(j){if(!j||!recOk(j.recipes))return false;RECIPES=j.recipes;SERVICE=svcOk(j.service)?j.service:null;return true}
@@ -447,7 +448,7 @@ function openRecipes(){
 function recSection(x){
   recSec=x;[].forEach.call($('rsec').children,function(b){var on=b.dataset.sec===x;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
   $('rsec').classList.remove('hide');$('rone').classList.add('hide');$('rload').classList.remove('hide');
-  $('rlist').classList.toggle('hide',x!=='drinks');$('rsvc').classList.toggle('hide',x!=='service');recList();svcShow();
+  $('rlist').classList.toggle('hide',x==='service');$('rfind').classList.toggle('hide',x!=='drinks');$('rsvc').classList.toggle('hide',x!=='service');recList();svcShow();
 }
 function rimg(u){return /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(u||'')?'<img alt="" src="'+u+'">':''}
 function svcShow(){
@@ -459,14 +460,14 @@ function svcShow(){
 function recMsg(t){$('rsvc').innerHTML='';$('rsvc').appendChild(el('p','rmsg',t));var r=$('rrows');r.innerHTML='';r.appendChild(el('p','rmsg',t))}
 function recList(){
   if(!RECIPES){recMsg('Opening recipes…');return}
-  var w=rplain($('rfind').value).trim().split(' ').filter(Boolean),h='',sec='';
-  RECIPES.filter(function(d){var t=rplain([d.t,d.desc,d.sec].concat(d.v.map(function(v){return v.n+' '+v.ing.map(function(x){return x[0]}).join(' ')})).join(' '));return w.every(function(x){return t.indexOf(x)>=0})})
-   .forEach(function(d){if(d.sec!==sec){h+=(sec?'</div>':'')+'<h2>'+rtxt(d.sec)+'</h2><div class="rgrid">';sec=d.sec}h+='<button class="rrow" data-r="'+rtxt(d.id)+'"><i style="background:'+rcol(d.c)+'"></i><span>'+rtxt(d.t)+(d.desc?'<small>'+rtxt(d.desc)+'</small>':'')+'</span></button>'});
+  var bs=recSec==='bases',w=bs?[]:rplain($('rfind').value).trim().split(' ').filter(Boolean),h='',sec='';
+  RECIPES.filter(function(d){if(bs?!isBase(d):!w.length&&isBase(d))return false;var t=rplain([d.t,d.desc,d.sec].concat(d.v.map(function(v){return v.n+' '+v.ing.map(function(x){return x[0]}).join(' ')})).join(' '));return w.every(function(x){return (' '+t).indexOf(' '+x)>=0})})
+   .forEach(function(d){var g=isBase(d)?'Bases · Make in the morning or ahead':d.sec;if(g!==sec){h+=(sec?'</div>':'')+'<h2>'+rtxt(g)+'</h2><div class="rgrid">';sec=g}h+='<button class="rrow" data-r="'+rtxt(d.id)+'"><i style="background:'+rcol(d.c)+'"></i><span>'+rtxt(d.t)+(d.desc?'<small>'+rtxt(d.desc)+'</small>':'')+'</span></button>'});
   if(h)$('rrows').innerHTML=h+'</div>';else{$('rrows').innerHTML='<p class="rmsg">No drink found. Try a shorter word.</p>'}
 }
 function recShow(id,k){
   var d=RECIPES.find(function(x){return x.id===id});if(!d)return;var v=d.v[k]||d.v[0],need=v.need||d.need;
-  $('rone').innerHTML='<div class="rtop" style="background:'+rcol(d.c)+'"><button class="rback" data-back="1">‹ All drinks</button><div><h1>'+rtxt(d.t)+'</h1>'+(d.desc?'<p>'+rtxt(d.desc)+'</p>':'')+'</div><div>'+
+  $('rone').innerHTML='<div class="rtop" style="background:'+rcol(d.c)+'"><button class="rback" data-back="1">‹ '+(recSec==='bases'?'All bases':'All drinks')+'</button><div><h1>'+rtxt(d.t)+'</h1>'+(d.desc?'<p>'+rtxt(d.desc)+'</p>':'')+'</div><div>'+
    (d.trial?'<span class="rtag">Trial recipe</span>':'')+(need?'<span class="rtag k">Check kitchen: '+rtxt(need)+'</span>':'')+'</div></div><div class="rcols"><div>'+
    (d.ask?'<h2>'+rtxt(d.ask)+'</h2><div class="rpick">'+d.v.map(function(x,i){return '<button class="'+(x===v?'on':'')+'" aria-pressed="'+(x===v)+'" data-r="'+rtxt(d.id)+'" data-k="'+i+'">'+rtxt(x.n)+'</button>'}).join('')+'</div>':'')+
    '<h2>'+rtxt(d.hd)+'</h2>'+v.ing.map(function(x){var l=REC_LINK[x[0]];return '<div class="ring1"><span>'+(l?'<button data-r="'+l+'">'+rtxt(x[0])+'</button>':rtxt(x[0]))+'</span><b>'+rtxt(x[1])+'</b></div>'}).join('')+
@@ -477,7 +478,7 @@ var recY=0;
 $('pRec').onclick=function(e){
   var b=e.target.closest('button');if(!b)return;
   if(b.dataset.sec){recSection(b.dataset.sec);window.scrollTo(0,0);return}
-  if(b.dataset.back){recSection('drinks');window.scrollTo(0,recY);return}
+  if(b.dataset.back){recSection(recSec==='bases'?'bases':'drinks');window.scrollTo(0,recY);return}
   if(b.dataset.r){if(!$('rlist').classList.contains('hide'))recY=window.scrollY;recShow(b.dataset.r,+b.dataset.k||0);if(b.dataset.k==null)window.scrollTo(0,0)}
 };
 $('rfind').oninput=recList;
