@@ -153,6 +153,7 @@ main{padding:8px 14px 40px;display:grid;grid-template-columns:repeat(auto-fill,m
 .sc h3 i{flex:none;width:34px;height:34px;border-radius:50%;background:var(--gold);color:#13251a;font-style:normal;font-size:17px;display:grid;place-items:center}.sc h3 span{flex:1}.sc h3 em{font-style:normal;font-size:30px;line-height:1}.sc h3 img{width:56px;height:56px;border-radius:10px;object-fit:cover}
 .sc ul{margin:0;padding-left:20px;font-size:18px}.sc li{margin:4px 0}.sc b{color:#ffe7ad}
 .srules{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;text-align:center;font-weight:700}.srules em{display:block;font-style:normal;font-size:32px}
+.rnav{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}.rnav button{min-height:52px;padding:8px 12px;font-size:16px;font-weight:700;background:#0e2719;border:2px solid var(--line);color:var(--txt);text-align:left}.rnav .nx{text-align:right}
 .rmsg{color:var(--muted);padding:26px 0}.rload{margin-top:26px;padding:12px 16px}
 </style></head><body>
 
@@ -465,13 +466,17 @@ function recList(){
    .forEach(function(d){var g=isBase(d)?'Bases · Make in the morning or ahead':d.sec;if(g!==sec){h+=(sec?'</div>':'')+'<h2>'+rtxt(g)+'</h2><div class="rgrid">';sec=g}h+='<button class="rrow" data-r="'+rtxt(d.id)+'"><i style="background:'+rcol(d.c)+'"></i><span>'+rtxt(d.t)+(d.desc?'<small>'+rtxt(d.desc)+'</small>':'')+'</span></button>'});
   if(h)$('rrows').innerHTML=h+'</div>';else{$('rrows').innerHTML='<p class="rmsg">No drink found. Try a shorter word.</p>'}
 }
+function recNav(d){ // previous / next, so servers can read one after another
+  var l=RECIPES.filter(function(x){return isBase(x)===isBase(d)}),i=l.indexOf(d),b=function(x,c,t){return x?'<button class="'+c+'" data-r="'+rtxt(x.id)+'">'+t+'</button>':'<i></i>'};
+  return '<div class="rnav">'+b(l[i-1],'',l[i-1]?'‹ '+rtxt(l[i-1].t):'')+b(l[i+1],'nx',l[i+1]?rtxt(l[i+1].t)+' ›':'')+'</div>';
+}
 function recShow(id,k){
   var d=RECIPES.find(function(x){return x.id===id});if(!d)return;var v=d.v[k]||d.v[0],need=v.need||d.need;
   $('rone').innerHTML='<div class="rtop" style="background:'+rcol(d.c)+'"><button class="rback" data-back="1">‹ '+(recSec==='bases'?'All bases':'All drinks')+'</button><div><h1>'+rtxt(d.t)+'</h1>'+(d.desc?'<p>'+rtxt(d.desc)+'</p>':'')+'</div><div>'+
    (d.trial?'<span class="rtag">Trial recipe</span>':'')+(need?'<span class="rtag k">Check kitchen: '+rtxt(need)+'</span>':'')+'</div></div><div class="rcols"><div>'+
    (d.ask?'<h2>'+rtxt(d.ask)+'</h2><div class="rpick">'+d.v.map(function(x,i){return '<button class="'+(x===v?'on':'')+'" aria-pressed="'+(x===v)+'" data-r="'+rtxt(d.id)+'" data-k="'+i+'">'+rtxt(x.n)+'</button>'}).join('')+'</div>':'')+
    '<h2>'+rtxt(d.hd)+'</h2>'+v.ing.map(function(x){var l=REC_LINK[x[0]];return '<div class="ring1"><span>'+(l?'<button data-r="'+l+'">'+rtxt(x[0])+'</button>':rtxt(x[0]))+'</span><b>'+rtxt(x[1])+'</b></div>'}).join('')+
-   (d.note?'<p class="rnote">'+rtxt(d.note)+'</p>':'')+'</div><div><h2>Steps</h2>'+v.st.map(function(x,i){return '<div class="rstep"><i>'+(i+1)+'</i><span>'+rtxt(x[0])+'</span><em aria-hidden="true">'+rtxt(x[1])+'</em></div>'}).join('')+'</div></div>';
+   (d.note?'<p class="rnote">'+rtxt(d.note)+'</p>':'')+'</div><div><h2>Steps</h2>'+v.st.map(function(x,i){return '<div class="rstep"><i>'+(i+1)+'</i><span>'+rtxt(x[0])+'</span><em aria-hidden="true">'+rtxt(x[1])+'</em></div>'}).join('')+'</div></div>'+recNav(d);
   ['rlist','rsec','rload'].forEach(function(x){$(x).classList.add('hide')});$('rone').classList.remove('hide');
 }
 var recY=0;
