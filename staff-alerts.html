@@ -469,8 +469,8 @@ function recList(){
   if(h)$('rrows').innerHTML=h+'</div>';else{$('rrows').innerHTML='<p class="rmsg">No drink found. Try a shorter word.</p>'}
 }
 // Taste feedback: staff make the standard recipe, then say how it tasted. It never changes a recipe by itself.
-var TASTE=null,TK=['👍 Good','Too sweet','Too sour','Too strong','Too weak'];
-function tasteGet(){req('/staff/sop/feedback').then(function(j){TASTE=Array.isArray(j.notes)?j.notes:null;tasteBtn()}).catch(function(){})} // hidden until the server has it
+var TASTE=null,TAI=false,TIPS={},TK=['👍 Good','Too sweet','Too sour','Too strong','Too weak'];
+function tasteGet(){req('/staff/sop/feedback').then(function(j){TASTE=Array.isArray(j.notes)?j.notes:null;TAI=!!j.ai;TIPS=j.tips||{};tasteBtn()}).catch(function(){})} // hidden until the server has it
 function tasteBtn(){var b=$('rfbb'),on=TASTE&&$('rone').classList.contains('hide');b.classList.toggle('hide',!on);b.textContent='📝 Taste feedback'+(TASTE&&TASTE.length?' ('+TASTE.length+')':'')}
 function tasteBox(d){
   if(!TASTE||isBase(d)||d.sec==='Help')return '';
@@ -481,12 +481,26 @@ function tasteBox(d){
 function tasteSend(b){
   var d=RECIPES.find(function(x){return x.id===b.dataset.fs}),p=$('rone').querySelector('.rpick .on'),k=[].map.call($('rone').querySelectorAll('[data-fk].on'),function(x){return x.dataset.fk}).join(', '),m=$('fbm').value.trim();
   if(!k&&!m){toast('Tap how it tasted first');return}
-  b.disabled=true;req('/staff/sop/feedback',{d:d.id,t:(rplain(d.t)&&d.t)+(p?' ('+p.textContent+')':''),k:k,m:m,by:$('fbn').value.trim()||DEV}).then(function(j){TASTE.unshift(j.note);b.closest('.rfb').innerHTML='<h2>Thank you! Feedback saved ✅</h2>'})
+  b.disabled=true;req('/staff/sop/feedback',{d:d.id,t:(rplain(d.t)&&d.t)+(p?' ('+p.textContent+')':''),k:k,m:m,by:$('fbn').value.trim()||DEV}).then(function(j){TASTE.unshift(j.note);tipAuto(d.id);b.closest('.rfb').innerHTML='<h2>Thank you! Feedback saved ✅</h2>'})
    .catch(function(e){b.disabled=false;toast('Not saved: '+e.message)});
+}
+// Claude's suggestions (only when the server has the AI key). Asked by itself after 3 new complaints on a drink. Suggestions never change a recipe.
+function tipAuto(id){
+  var since=(TIPS[id]||{}).ts||0;if(!TAI||TASTE.filter(function(n){return n.d===id&&n.ts>since&&n.k!==TK[0]}).length<3)return;
+  tipAsk(id).catch(function(){});
+}
+function tipAsk(id){return req('/staff/sop/ai',{d:id}).then(function(j){TIPS[id]=j.tip})}
+function tipHtml(){
+  if(!TAI&&!Object.keys(TIPS).length)return '';
+  var ids=TASTE.map(function(n){return n.d}).filter(function(x,i,a){return a.indexOf(x)===i});if(!ids.length)return '';
+  return '<h2>AI suggestions</h2><p class="rnote">Not official. Follow the recipe until the owner changes it.</p>'+ids.map(function(id){
+    var p=TIPS[id],d=RECIPES.find(function(x){return x.id===id});if(!d)return '';
+    return '<div><b>'+rtxt(d.t)+'</b>'+(p?': '+rtxt(p.summary)+p.changes.map(function(c){return '<br>• '+rtxt(c.item)+': '+rtxt(c.from)+' → <b>'+rtxt(c.to)+'</b> ('+rtxt(c.why)+')'}).join('')+'<small>From '+rtxt(p.n)+' notes · '+rtxt(new Date(p.ts).toLocaleDateString('en-CA'))+'</small>':'')+
+     (TAI?'<button class="callb" style="margin-top:8px" data-ai="'+rtxt(id)+'">'+(p?'Ask AI again':'Ask AI')+'</button>':'')+'</div>'}).join('')+'<h2>Staff notes</h2>';
 }
 function tasteText(){return 'Videsi taste feedback:\n'+TASTE.map(function(n){return '- '+n.t+': '+[n.k,n.m].filter(Boolean).join('. ')+' ('+n.by+', '+new Date(n.ts).toLocaleDateString('en-CA')+')'}).join('\n')}
 function tasteList(){
-  $('rone').innerHTML='<div class="rtop" style="background:#1d4d22"><button class="rback" data-back="1">‹ Back</button><div><h1>Taste feedback</h1></div><div>'+(TASTE.length?'<button class="rback" data-fc="1">Copy all</button>':'')+'</div></div><div class="fbl">'+
+  $('rone').innerHTML='<div class="rtop" style="background:#1d4d22"><button class="rback" data-back="1">‹ Back</button><div><h1>Taste feedback</h1></div><div>'+(TASTE.length?'<button class="rback" data-fc="1">Copy all</button>':'')+'</div></div><div class="fbl">'+tipHtml()+
    (TASTE.map(function(n){return '<div><b>'+rtxt(n.t)+'</b>: '+rtxt([n.k,n.m].filter(Boolean).join('. '))+'<small>'+rtxt(n.by)+' · '+rtxt(new Date(n.ts).toLocaleDateString('en-CA'))+'</small></div>'}).join('')||'<p class="rmsg">No feedback yet.</p>')+'</div>';
   ['rlist','rsec','rload','rfbb','rsvc'].forEach(function(x){$(x).classList.add('hide')});$('rone').classList.remove('hide');window.scrollTo(0,0);
 }
@@ -509,6 +523,7 @@ $('pRec').onclick=function(e){
   if(b.id==='rfbb'){recY=window.scrollY;tasteList();return}
   if(b.dataset.fk){b.classList.toggle('on');b.setAttribute('aria-pressed',b.classList.contains('on'));return}
   if(b.dataset.fs){tasteSend(b);return}
+  if(b.dataset.ai){b.disabled=true;b.textContent='Asking…';tipAsk(b.dataset.ai).then(tasteList,function(e){b.disabled=false;b.textContent='Ask AI';toast(e.message)});return}
   if(b.dataset.fc){navigator.clipboard.writeText(tasteText()).then(function(){toast('Copied ✅')},function(){toast('Could not copy')});return}
   if(b.dataset.sec){recSection(b.dataset.sec);window.scrollTo(0,0);return}
   if(b.dataset.back){recSection(recSec==='bases'?'bases':'drinks');window.scrollTo(0,recY);return}
