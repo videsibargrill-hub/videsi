@@ -397,20 +397,9 @@ async function staffApi(req, env, reply) {
   const path = new URL(req.url).pathname;
   if (path === '/staff/vapid') return reply({ key: (await vapidKeys(env)).pub });
   if (path === '/staff/feed') return reply({ ok: true, now: Date.now(), events: await feedGet(env), bookings: await bookingsGet(env) });
-  // Videsi SOP tab (service steps + drink recipes). They live only here (KV), because the website files are public.
-  if (path === '/staff/sop' && req.method === 'GET') return reply({ ok: true, ...((await env.ALERTS.get('sop', 'json')) || { recipes: [], service: null }) });
+  if (path === '/staff/sop') return sopApi(req, env, reply);
   if (req.method !== 'POST') return reply({ error: 'POST only' }, 405);
   let b = {}; try { b = JSON.parse(await req.text()); } catch {}
-  if (path === '/staff/sop') {
-    const l = b.recipes, v = b.service;
-    const ok = Array.isArray(l) && l.length && l.length <= 300 && l.every((d) => d && d.id && d.t && Array.isArray(d.v)) && v && Array.isArray(v.steps);
-    const next = JSON.stringify({ recipes: l, service: v });
-    if (!ok || next.length > 4e6) return reply({ error: 'This is not a Videsi SOP file.' }, 400);
-    const old = await env.ALERTS.get('sop');
-    if (old) await env.ALERTS.put('sop_prev', old); // one step back, in case a wrong file is loaded
-    await env.ALERTS.put('sop', next);
-    return reply({ ok: true, count: l.length });
-  }
   if (path === '/staff/ack') {
     const feed = await feedGet(env);
     const ids = Array.isArray(b.ids) ? b.ids : [b.id];
@@ -570,4 +559,14 @@ async function remindUnanswered(env) {
   await pushAll(env);
   const list = due.map((e) => '• ' + esc(e.title) + (e.name ? ' — ' + esc(e.name) : '') + ' (' + Math.round((now - e.ts) / 60000) + ' min ago)').join('\n');
   await alert(env, null, '⏰ <b>NOBODY ANSWERED</b>\n' + list + '\nOpen Videsi Orders and tap “Got it”.');
+}
+// Videsi SOP tab: service steps and drink recipes, kept only in ALERTS (behind the staff PIN)
+async function sopApi(req, env, reply) {
+  const old = await env.ALERTS.get('sop');
+  if (req.method === 'GET') return reply({ ok: true, ...(old ? JSON.parse(old) : { recipes: [], service: null }) });
+  const b = await req.json().catch(() => ({})), l = b.recipes, v = b.service, next = JSON.stringify({ recipes: l, service: v });
+  if (!Array.isArray(l) || !l.length || !v || !Array.isArray(v.steps) || next.length > 4e6) return reply({ error: 'This is not a Videsi SOP file.' }, 400);
+  if (old) await env.ALERTS.put('sop_prev', old);
+  await env.ALERTS.put('sop', next);
+  return reply({ ok: true, count: l.length });
 }

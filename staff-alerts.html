@@ -429,7 +429,7 @@ function renderTabs(){
   [['pLive','🔔 Live',nl],['pOrd','🛍 Orders',no],['pCal','📅 Bookings',nb],['pKit','🛒 Kitchen',nk]].forEach(function(x){var t=document.querySelector('.tab[data-p="'+x[0]+'"]');t.textContent=x[1];if(x[2]){var b=el('b',null,x[2]);t.appendChild(b)}});
 }
 // ---------- VIDESI SOP: drink recipes + service steps (kept on the server behind the staff PIN — never put them in the website files) ----------
-var RECIPES=null,SERVICE=null,recSec='drinks',recBusy=false,REC_LINK={'Gur syrup':'gur-syrup','Lassi base':'amritsari-plain-lassi','Kadak chai, <b>no sugar</b>':'videsi-kadak-chai'};
+var RECIPES=null,SERVICE=null,recSec='drinks',recBusy=false,REC_LINK={'Gur syrup':'gur-syrup','Lassi base':'lassi-base','Chaas base':'chaas-base','Kadak chai, <b>no sugar</b>':'videsi-kadak-chai'};
 function rtxt(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/&lt;(\/?)b&gt;/g,'<$1b>')}
 function rcol(c){return /^#[0-9a-f]{6}$/i.test(c)?c:'#1d4d22'}
 function rplain(s){return String(s||'').toLowerCase().replace(/<[^>]*>/g,'').replace(/[^a-z0-9]+/g,' ')}
