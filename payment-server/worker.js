@@ -397,16 +397,18 @@ async function staffApi(req, env, reply) {
   const path = new URL(req.url).pathname;
   if (path === '/staff/vapid') return reply({ key: (await vapidKeys(env)).pub });
   if (path === '/staff/feed') return reply({ ok: true, now: Date.now(), events: await feedGet(env), bookings: await bookingsGet(env) });
-  // Drinks Recipe tab. The recipes live only here (KV), because the website files are public.
-  if (path === '/staff/recipes' && req.method === 'GET') return reply({ ok: true, recipes: (await env.ALERTS.get('recipes', 'json')) || [] });
+  // Videsi SOP tab (service steps + drink recipes). They live only here (KV), because the website files are public.
+  if (path === '/staff/sop' && req.method === 'GET') return reply({ ok: true, ...((await env.ALERTS.get('sop', 'json')) || { recipes: [], service: null }) });
   if (req.method !== 'POST') return reply({ error: 'POST only' }, 405);
   let b = {}; try { b = JSON.parse(await req.text()); } catch {}
-  if (path === '/staff/recipes') {
-    const l = b.recipes;
-    if (!Array.isArray(l) || !l.length || l.length > 300 || !l.every((d) => d && d.id && d.t && Array.isArray(d.v))) return reply({ error: 'This is not a recipe file.' }, 400);
-    const old = await env.ALERTS.get('recipes');
-    if (old) await env.ALERTS.put('recipes_prev', old); // one step back, in case a wrong file is loaded
-    await env.ALERTS.put('recipes', JSON.stringify(l));
+  if (path === '/staff/sop') {
+    const l = b.recipes, v = b.service;
+    const ok = Array.isArray(l) && l.length && l.length <= 300 && l.every((d) => d && d.id && d.t && Array.isArray(d.v)) && v && Array.isArray(v.steps);
+    const next = JSON.stringify({ recipes: l, service: v });
+    if (!ok || next.length > 4e6) return reply({ error: 'This is not a Videsi SOP file.' }, 400);
+    const old = await env.ALERTS.get('sop');
+    if (old) await env.ALERTS.put('sop_prev', old); // one step back, in case a wrong file is loaded
+    await env.ALERTS.put('sop', next);
     return reply({ ok: true, count: l.length });
   }
   if (path === '/staff/ack') {

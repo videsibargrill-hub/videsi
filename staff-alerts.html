@@ -144,6 +144,15 @@ main{padding:8px 14px 40px;display:grid;grid-template-columns:repeat(auto-fill,m
 .rrow small{display:block;font-size:14px;font-weight:400;color:var(--muted);line-height:1.3;margin-top:2px}.rtop p{margin:5px 0 0;font-size:16px}
 @media(min-width:760px){#rone .rcols{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:0 34px}.rtop{display:grid;grid-template-columns:auto 1fr auto;gap:0 20px;align-items:center;padding:10px 16px}.rtop h1{font-size:28px}.rback{border:2px solid rgba(255,255,255,.6);padding:0 16px;min-height:56px}.rtag{margin:3px 0 3px 6px}.rec h2{margin-top:14px}.rstep{padding:8px 0}.ring1{padding:8px 0}}
 @media(min-width:1000px){.rstep,.ring1{font-size:24px}.rtop h1{font-size:32px}}
+.rsec{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.rsec button{padding:12px 8px;min-height:64px;font-size:19px;font-weight:800;line-height:1.15;background:#0e2719;border:2px solid var(--line);color:var(--txt)}.rsec small{display:block;font-size:14px;font-weight:600;margin-top:3px}
+.rsec button.on{background:var(--gold);border-color:var(--gold);color:#13251a}@media(max-width:700px){.rsec button{font-size:16px}}
+.sph{display:flex;gap:10px;margin:8px 0 14px}.sph img{height:clamp(150px,26vw,300px);min-width:0;object-fit:cover;border-radius:12px;border:2px solid var(--gold2)}.sph img:first-child{flex:16}.sph img+img{flex:5}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:12px}
+.sc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}.sc h3{margin:0 0 6px;font-size:21px;color:var(--gold);display:flex;align-items:center;gap:10px}
+.sc h3 i{flex:none;width:34px;height:34px;border-radius:50%;background:var(--gold);color:#13251a;font-style:normal;font-size:17px;display:grid;place-items:center}.sc h3 span{flex:1}.sc h3 em{font-style:normal;font-size:30px;line-height:1}.sc h3 img{width:56px;height:56px;border-radius:10px;object-fit:cover}
+.sc ul{margin:0;padding-left:20px;font-size:18px}.sc li{margin:4px 0}.sc b{color:#ffe7ad}
+.srules{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;text-align:center;font-weight:700}.srules em{display:block;font-style:normal;font-size:32px}
 .rmsg{color:var(--muted);padding:26px 0}.rload{margin-top:26px;padding:12px 16px}
 </style></head><body>
 
@@ -176,7 +185,7 @@ main{padding:8px 14px 40px;display:grid;grid-template-columns:repeat(auto-fill,m
   <button class="tab" data-p="pCal">📅 Bookings</button>
   <button class="tab" data-p="pKit">🛒 Kitchen</button>
   <button class="tab" data-p="pCode">🎟 10% Codes</button>
-  <button class="tab" data-p="pRec">🍹 Drinks Recipe</button>
+  <button class="tab" data-p="pRec">📋 Videsi SOP</button>
  </div>
  <div class="pane" id="pLive"><div class="chips" id="chips"></div><main id="list"></main></div>
  <div class="pane hide" id="pKit"><main id="kitlist"></main></div>
@@ -188,9 +197,11 @@ main{padding:8px 14px 40px;display:grid;grid-template-columns:repeat(auto-fill,m
  </div></div>
 
  <div class="pane hide" id="pRec"><div class="rec">
-  <div id="rlist"><input id="rfind" type="search" placeholder="Find a drink" aria-label="Find a drink" autocomplete="off"><div id="rrows"></div>
-   <button class="callb rload" id="rload">⬆ Load recipe file</button><input id="rfile" class="hide" type="file" accept=".json,application/json"></div>
+  <div class="rsec" id="rsec"><button data-sec="drinks">🍹 Non-Alcoholic Bar Menu<small>Videsi SOP</small></button><button data-sec="service">🍽 Service SOP<small>Videsi</small></button></div>
+  <div id="rsvc" class="hide"></div>
+  <div id="rlist"><input id="rfind" type="search" placeholder="Find a drink" aria-label="Find a drink" autocomplete="off"><div id="rrows"></div></div>
   <div id="rone" class="hide"></div>
+  <button class="callb rload" id="rload">⬆ Load SOP file</button><input id="rfile" class="hide" type="file" accept=".json,application/json">
  </div></div>
  <div class="pane hide" id="pCode"><div class="codes">
   <h2>Check a 10% code</h2>
@@ -417,26 +428,41 @@ function renderTabs(){
       nb=bookings.filter(function(b){return b.status==='new'}).length;
   [['pLive','🔔 Live',nl],['pOrd','🛍 Orders',no],['pCal','📅 Bookings',nb],['pKit','🛒 Kitchen',nk]].forEach(function(x){var t=document.querySelector('.tab[data-p="'+x[0]+'"]');t.textContent=x[1];if(x[2]){var b=el('b',null,x[2]);t.appendChild(b)}});
 }
-// ---------- DRINKS RECIPES (kept on the server behind the staff PIN — never put the recipes in the website files) ----------
-var RECIPES=null,recBusy=false,REC_LINK={'Gur syrup':'gur-syrup','Lassi base':'amritsari-plain-lassi','Kadak chai, <b>no sugar</b>':'videsi-kadak-chai'};
+// ---------- VIDESI SOP: drink recipes + service steps (kept on the server behind the staff PIN — never put them in the website files) ----------
+var RECIPES=null,SERVICE=null,recSec='drinks',recBusy=false,REC_LINK={'Gur syrup':'gur-syrup','Lassi base':'amritsari-plain-lassi','Kadak chai, <b>no sugar</b>':'videsi-kadak-chai'};
 function rtxt(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/&lt;(\/?)b&gt;/g,'<$1b>')}
 function rcol(c){return /^#[0-9a-f]{6}$/i.test(c)?c:'#1d4d22'}
 function rplain(s){return String(s||'').toLowerCase().replace(/<[^>]*>/g,'').replace(/[^a-z0-9]+/g,' ')}
 function recOk(l){return Array.isArray(l)&&l.length>0&&l.every(function(d){return d&&d.id&&d.t&&Array.isArray(d.v)&&d.v.length&&d.v.every(function(v){return Array.isArray(v.ing)&&Array.isArray(v.st)})})}
+function svcOk(x){return !!x&&Array.isArray(x.steps)&&x.steps.length>0&&x.steps.every(function(t){return t&&t.t&&Array.isArray(t.l)})}
+function sopSet(j){if(!j||!recOk(j.recipes))return false;RECIPES=j.recipes;SERVICE=svcOk(j.service)?j.service:null;return true}
+function sopKeep(){try{localStorage.setItem('vs_recipes',JSON.stringify({recipes:RECIPES,service:SERVICE}))}catch(e){}}
 function openRecipes(){
-  if(!RECIPES)try{var c=JSON.parse(localStorage.getItem('vs_recipes')||'null');if(recOk(c))RECIPES=c}catch(e){}
-  recList();if(recBusy)return;recBusy=true;
-  req('/staff/recipes').then(function(j){recBusy=false;if(!recOk(j.recipes)){if(!RECIPES)recMsg('No recipes yet. Tap “Load recipe file” once to add them.');return}
-    var ch=JSON.stringify(j.recipes)!==JSON.stringify(RECIPES);RECIPES=j.recipes;if(!ch)return;try{localStorage.setItem('vs_recipes',JSON.stringify(RECIPES))}catch(e){}recList();
-  }).catch(function(e){recBusy=false;if(!RECIPES)recMsg(/POST only|Not found/.test(e.message)?'The server needs the new worker.js first.':'Could not open the recipes. Check the Wi-Fi and tap the tab again.')});
+  if(!RECIPES)try{sopSet(JSON.parse(localStorage.getItem('vs_recipes')||'null'))}catch(e){}
+  recSection(recSec);if(recBusy)return;recBusy=true;
+  req('/staff/sop').then(function(j){recBusy=false;if(!recOk(j.recipes)){if(!RECIPES)recMsg('Nothing here yet. Tap “Load SOP file” once to add it.');return}
+    var was=JSON.stringify([RECIPES,SERVICE]);sopSet(j);if(JSON.stringify([RECIPES,SERVICE])===was)return;sopKeep();recList();svcShow();
+  }).catch(function(e){recBusy=false;if(!RECIPES)recMsg(/POST only|Not found/.test(e.message)?'The server needs the new worker.js first.':'Could not open the SOP. Check the Wi-Fi and tap the tab again.')});
 }
-function recMsg(t){var r=$('rrows');r.innerHTML='';r.appendChild(el('p','rmsg',t))}
+function recSection(x){
+  recSec=x;[].forEach.call($('rsec').children,function(b){var on=b.dataset.sec===x;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
+  $('rsec').classList.remove('hide');$('rone').classList.add('hide');$('rload').classList.remove('hide');
+  $('rlist').classList.toggle('hide',x!=='drinks');$('rsvc').classList.toggle('hide',x!=='service');recList();svcShow();
+}
+function rimg(u){return /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(u||'')?'<img alt="" src="'+u+'">':''}
+function svcShow(){
+  var v=SERVICE;if(!v){$('rsvc').innerHTML='<p class="rmsg">'+(RECIPES?'No service steps in the file yet.':'Opening…')+'</p>';return}
+  $('rsvc').innerHTML='<h2>'+rtxt(v.setup)+'</h2><div class="sph">'+(v.photos||[]).map(rimg).join('')+'</div><div class="sgrid">'+
+   v.steps.map(function(t){return '<div class="sc"><h3><i>'+rtxt(t.n)+'</i><span>'+rtxt(t.t)+'</span>'+(rimg(t.img)||'<em aria-hidden="true">'+rtxt(t.e)+'</em>')+'</h3><ul>'+t.l.map(function(x){return '<li>'+rtxt(x)+'</li>'}).join('')+'</ul></div>'}).join('')+'</div>'+
+   '<h2>Golden rules</h2><div class="srules">'+(v.rules||[]).map(function(x){return '<div><em aria-hidden="true">'+rtxt(x[0])+'</em>'+rtxt(x[1])+'</div>'}).join('')+'</div>';
+}
+function recMsg(t){$('rsvc').innerHTML='';$('rsvc').appendChild(el('p','rmsg',t));var r=$('rrows');r.innerHTML='';r.appendChild(el('p','rmsg',t))}
 function recList(){
   if(!RECIPES){recMsg('Opening recipes…');return}
   var w=rplain($('rfind').value).trim().split(' ').filter(Boolean),h='',sec='';
   RECIPES.filter(function(d){var t=rplain([d.t,d.desc,d.sec].concat(d.v.map(function(v){return v.n+' '+v.ing.map(function(x){return x[0]}).join(' ')})).join(' '));return w.every(function(x){return t.indexOf(x)>=0})})
    .forEach(function(d){if(d.sec!==sec){h+=(sec?'</div>':'')+'<h2>'+rtxt(d.sec)+'</h2><div class="rgrid">';sec=d.sec}h+='<button class="rrow" data-r="'+rtxt(d.id)+'"><i style="background:'+rcol(d.c)+'"></i><span>'+rtxt(d.t)+(d.desc?'<small>'+rtxt(d.desc)+'</small>':'')+'</span></button>'});
-  if(h)$('rrows').innerHTML=h+'</div>';else recMsg('No drink found. Try a shorter word.');
+  if(h)$('rrows').innerHTML=h+'</div>';else{$('rrows').innerHTML='<p class="rmsg">No drink found. Try a shorter word.</p>'}
 }
 function recShow(id,k){
   var d=RECIPES.find(function(x){return x.id===id});if(!d)return;var v=d.v[k]||d.v[0],need=v.need||d.need;
@@ -445,21 +471,22 @@ function recShow(id,k){
    (d.ask?'<h2>'+rtxt(d.ask)+'</h2><div class="rpick">'+d.v.map(function(x,i){return '<button class="'+(x===v?'on':'')+'" aria-pressed="'+(x===v)+'" data-r="'+rtxt(d.id)+'" data-k="'+i+'">'+rtxt(x.n)+'</button>'}).join('')+'</div>':'')+
    '<h2>'+rtxt(d.hd)+'</h2>'+v.ing.map(function(x){var l=REC_LINK[x[0]];return '<div class="ring1"><span>'+(l?'<button data-r="'+l+'">'+rtxt(x[0])+'</button>':rtxt(x[0]))+'</span><b>'+rtxt(x[1])+'</b></div>'}).join('')+
    (d.note?'<p class="rnote">'+rtxt(d.note)+'</p>':'')+'</div><div><h2>Steps</h2>'+v.st.map(function(x,i){return '<div class="rstep"><i>'+(i+1)+'</i><span>'+rtxt(x[0])+'</span><em aria-hidden="true">'+rtxt(x[1])+'</em></div>'}).join('')+'</div></div>';
-  $('rlist').classList.add('hide');$('rone').classList.remove('hide');
+  ['rlist','rsec','rload'].forEach(function(x){$(x).classList.add('hide')});$('rone').classList.remove('hide');
 }
 var recY=0;
 $('pRec').onclick=function(e){
   var b=e.target.closest('button');if(!b)return;
-  if(b.dataset.back){$('rone').classList.add('hide');$('rlist').classList.remove('hide');window.scrollTo(0,recY);return}
+  if(b.dataset.sec){recSection(b.dataset.sec);window.scrollTo(0,0);return}
+  if(b.dataset.back){recSection('drinks');window.scrollTo(0,recY);return}
   if(b.dataset.r){if(!$('rlist').classList.contains('hide'))recY=window.scrollY;recShow(b.dataset.r,+b.dataset.k||0);if(b.dataset.k==null)window.scrollTo(0,0)}
 };
 $('rfind').oninput=recList;
 $('rload').onclick=function(){$('rfile').click()};
 $('rfile').onchange=function(){
   var f=this.files[0];this.value='';if(!f)return;
-  f.text().then(function(t){var l;try{l=JSON.parse(t)}catch(e){}if(!recOk(l))throw new Error('This is not a recipe file.');
-    if(RECIPES&&!window.confirm('Replace all drink recipes with this file?'))return;
-    return req('/staff/recipes',{recipes:l,by:DEV}).then(function(){RECIPES=l;try{localStorage.setItem('vs_recipes',JSON.stringify(l))}catch(e){}recList();toast(l.length+' recipes saved ✅')})})
+  f.text().then(function(t){var l;try{l=JSON.parse(t)}catch(e){}if(!l||!recOk(l.recipes)||!svcOk(l.service))throw new Error('This is not a Videsi SOP file.');
+    if(RECIPES&&!window.confirm('Replace the SOP and all drink recipes with this file?'))return;
+    return req('/staff/sop',{recipes:l.recipes,service:l.service,by:DEV}).then(function(){sopSet(l);sopKeep();recList();svcShow();toast('Videsi SOP saved ✅')})})
    .catch(function(e){alert('Not saved: '+e.message)});
 };
 // ---------- KITCHEN (supply orders from kitchen.html — kept apart from guests' orders & bookings) ----------
