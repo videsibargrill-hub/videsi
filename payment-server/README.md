@@ -69,5 +69,7 @@ cancellation email. Needs the current `worker.js` deployed (no new settings).
 Both are stored in `ALERTS` (key `sop`) behind the staff PIN. They are not in the website files, because those are public.
 To change them: Videsi Orders app → **Videsi SOP** → **Load SOP file** → choose `videsi-sop.json`. The one before it is kept as `sop_prev`.
 
+Taste feedback (`/staff/sop/feedback`, KV keys `taste:…`) stores what staff say about a drink. It never changes a recipe. The page hides it until the live server has this route.
+
 > Careful (Dec 2026): the `videsi-pay` code live in Cloudflare has printer code (`cloudPrnt`) that is **not** in this `worker.js`,
 > and this file has guest-cancel code that may not be live. Do not paste this file over the live code before joining the two.

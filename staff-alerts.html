@@ -154,6 +154,7 @@ main{padding:8px 14px 40px;display:grid;grid-template-columns:repeat(auto-fill,m
 .sc ul{margin:0;padding-left:20px;font-size:18px}.sc li{margin:4px 0}.sc b{color:#ffe7ad}
 .srules{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;text-align:center;font-weight:700}.srules em{display:block;font-style:normal;font-size:32px}
 .rnav{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}.rnav button{min-height:52px;padding:8px 12px;font-size:16px;font-weight:700;background:#0e2719;border:2px solid var(--line);color:var(--txt);text-align:left}.rnav .nx{text-align:right}
+.rfb{margin-top:18px;border:2px solid var(--line);border-radius:14px;padding:12px 14px}.rfb h2{margin:0 0 4px!important}.rfb p{color:var(--muted);margin:0 0 10px}.rfb .fk{display:flex;flex-wrap:wrap;gap:8px}.rfb .fk button{min-height:48px;padding:8px 14px;font-weight:700;background:#0e2719;border:2px solid var(--line);color:var(--txt)}.rfb .fk button.on{background:var(--gold);border-color:var(--gold);color:#13251a}.rfb .fr{display:grid;grid-template-columns:2fr 1fr auto;gap:8px;margin-top:10px}.rfb .fr input{min-width:0;margin:0;min-height:48px;padding:0 12px;font-size:17px;background:#0e2719;color:var(--txt);border:2px solid var(--line);border-radius:12px}.rfb .fr .ok{min-height:48px;padding:0 26px;font-weight:800}@media(max-width:700px){.rfb .fr{grid-template-columns:1fr}}.fbl div{padding:9px 0;border-bottom:1px solid var(--line)}.fbl small{color:var(--muted);display:block}
 .rmsg{color:var(--muted);padding:26px 0}.rload{margin-top:26px;padding:12px 16px}
 </style></head><body>
 
@@ -202,6 +203,7 @@ main{padding:8px 14px 40px;display:grid;grid-template-columns:repeat(auto-fill,m
   <div id="rsvc" class="hide"></div>
   <div id="rlist"><input id="rfind" type="search" placeholder="Find a drink" aria-label="Find a drink" autocomplete="off"><div id="rrows"></div></div>
   <div id="rone" class="hide"></div>
+  <button class="callb rload hide" id="rfbb"></button>
   <button class="callb rload" id="rload">⬆ Load SOP file</button><input id="rfile" class="hide" type="file" accept=".json,application/json">
  </div></div>
  <div class="pane hide" id="pCode"><div class="codes">
@@ -441,14 +443,14 @@ function sopSet(j){if(!j||!recOk(j.recipes))return false;RECIPES=j.recipes;SERVI
 function sopKeep(){try{localStorage.setItem('vs_recipes',JSON.stringify({recipes:RECIPES,service:SERVICE}))}catch(e){}}
 function openRecipes(){
   if(!RECIPES)try{sopSet(JSON.parse(localStorage.getItem('vs_recipes')||'null'))}catch(e){}
-  recSection(recSec);if(recBusy)return;recBusy=true;
+  recSection(recSec);tasteGet();if(recBusy)return;recBusy=true;
   req('/staff/sop').then(function(j){recBusy=false;if(!recOk(j.recipes)){if(!RECIPES)recMsg('Nothing here yet. Tap “Load SOP file” once to add it.');return}
     var was=JSON.stringify([RECIPES,SERVICE]);sopSet(j);if(JSON.stringify([RECIPES,SERVICE])===was)return;sopKeep();recList();svcShow();
   }).catch(function(e){recBusy=false;if(!RECIPES)recMsg(/POST only|Not found/.test(e.message)?'The server needs the new worker.js first.':'Could not open the SOP. Check the Wi-Fi and tap the tab again.')});
 }
 function recSection(x){
   recSec=x;[].forEach.call($('rsec').children,function(b){var on=b.dataset.sec===x;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
-  $('rsec').classList.remove('hide');$('rone').classList.add('hide');$('rload').classList.remove('hide');
+  $('rsec').classList.remove('hide');$('rone').classList.add('hide');$('rload').classList.remove('hide');tasteBtn();
   $('rlist').classList.toggle('hide',x==='service');$('rfind').classList.toggle('hide',x!=='drinks');$('rsvc').classList.toggle('hide',x!=='service');recList();svcShow();
 }
 function rimg(u){return /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(u||'')?'<img alt="" src="'+u+'">':''}
@@ -466,6 +468,28 @@ function recList(){
    .forEach(function(d){var g=isBase(d)?'Bases · Make in the morning or ahead':d.sec;if(g!==sec){h+=(sec?'</div>':'')+'<h2>'+rtxt(g)+'</h2><div class="rgrid">';sec=g}h+='<button class="rrow" data-r="'+rtxt(d.id)+'"><i style="background:'+rcol(d.c)+'"></i><span>'+rtxt(d.t)+(d.desc?'<small>'+rtxt(d.desc)+'</small>':'')+'</span></button>'});
   if(h)$('rrows').innerHTML=h+'</div>';else{$('rrows').innerHTML='<p class="rmsg">No drink found. Try a shorter word.</p>'}
 }
+// Taste feedback: staff make the standard recipe, then say how it tasted. It never changes a recipe by itself.
+var TASTE=null,TK=['👍 Good','Too sweet','Too sour','Too strong','Too weak'];
+function tasteGet(){req('/staff/sop/feedback').then(function(j){TASTE=Array.isArray(j.notes)?j.notes:null;tasteBtn()}).catch(function(){})} // hidden until the server has it
+function tasteBtn(){var b=$('rfbb'),on=TASTE&&$('rone').classList.contains('hide');b.classList.toggle('hide',!on);b.textContent='📝 Taste feedback'+(TASTE&&TASTE.length?' ('+TASTE.length+')':'')}
+function tasteBox(d){
+  if(!TASTE||isBase(d)||d.sec==='Help')return '';
+  var l=TASTE.filter(function(n){return n.d===d.id}),c=TK.map(function(k){var q=l.filter(function(n){return n.k.split(', ').indexOf(k)>=0}).length;return q?k+' '+q:''}).filter(Boolean).join(' · ');
+  return '<div class="rfb"><h2>Made it? How did it taste?</h2><p>Always make it exactly like this recipe. Your feedback goes to the owner.'+(c?'<br>So far: '+rtxt(c):'')+'</p><div class="fk">'+TK.map(function(k){return '<button data-fk="'+k+'" aria-pressed="false">'+k+'</button>'}).join('')+'</div>'+
+   '<div class="fr"><input id="fbm" maxlength="140" placeholder="Anything else? (optional)" aria-label="Anything else"><input id="fbn" maxlength="30" placeholder="Your name" aria-label="Your name"><button class="ok" data-fs="'+rtxt(d.id)+'">Send</button></div></div>';
+}
+function tasteSend(b){
+  var d=RECIPES.find(function(x){return x.id===b.dataset.fs}),p=$('rone').querySelector('.rpick .on'),k=[].map.call($('rone').querySelectorAll('[data-fk].on'),function(x){return x.dataset.fk}).join(', '),m=$('fbm').value.trim();
+  if(!k&&!m){toast('Tap how it tasted first');return}
+  b.disabled=true;req('/staff/sop/feedback',{d:d.id,t:(rplain(d.t)&&d.t)+(p?' ('+p.textContent+')':''),k:k,m:m,by:$('fbn').value.trim()||DEV}).then(function(j){TASTE.unshift(j.note);b.closest('.rfb').innerHTML='<h2>Thank you! Feedback saved ✅</h2>'})
+   .catch(function(e){b.disabled=false;toast('Not saved: '+e.message)});
+}
+function tasteText(){return 'Videsi taste feedback:\n'+TASTE.map(function(n){return '- '+n.t+': '+[n.k,n.m].filter(Boolean).join('. ')+' ('+n.by+', '+new Date(n.ts).toLocaleDateString('en-CA')+')'}).join('\n')}
+function tasteList(){
+  $('rone').innerHTML='<div class="rtop" style="background:#1d4d22"><button class="rback" data-back="1">‹ Back</button><div><h1>Taste feedback</h1></div><div>'+(TASTE.length?'<button class="rback" data-fc="1">Copy all</button>':'')+'</div></div><div class="fbl">'+
+   (TASTE.map(function(n){return '<div><b>'+rtxt(n.t)+'</b>: '+rtxt([n.k,n.m].filter(Boolean).join('. '))+'<small>'+rtxt(n.by)+' · '+rtxt(new Date(n.ts).toLocaleDateString('en-CA'))+'</small></div>'}).join('')||'<p class="rmsg">No feedback yet.</p>')+'</div>';
+  ['rlist','rsec','rload','rfbb','rsvc'].forEach(function(x){$(x).classList.add('hide')});$('rone').classList.remove('hide');window.scrollTo(0,0);
+}
 function recNav(d){ // previous / next, so servers can read one after another
   var l=RECIPES.filter(function(x){return isBase(x)===isBase(d)}),i=l.indexOf(d),b=function(x,c,t){return x?'<button class="'+c+'" data-r="'+rtxt(x.id)+'">'+t+'</button>':'<i></i>'};
   return '<div class="rnav">'+b(l[i-1],'',l[i-1]?'‹ '+rtxt(l[i-1].t):'')+b(l[i+1],'nx',l[i+1]?rtxt(l[i+1].t)+' ›':'')+'</div>';
@@ -476,12 +500,16 @@ function recShow(id,k){
    (d.trial?'<span class="rtag">Trial recipe</span>':'')+(need?'<span class="rtag k">Check kitchen: '+rtxt(need)+'</span>':'')+'</div></div><div class="rcols"><div>'+
    (d.ask?'<h2>'+rtxt(d.ask)+'</h2><div class="rpick">'+d.v.map(function(x,i){return '<button class="'+(x===v?'on':'')+'" aria-pressed="'+(x===v)+'" data-r="'+rtxt(d.id)+'" data-k="'+i+'">'+rtxt(x.n)+'</button>'}).join('')+'</div>':'')+
    '<h2>'+rtxt(d.hd)+'</h2>'+v.ing.map(function(x){var l=REC_LINK[x[0]];return '<div class="ring1"><span>'+(l?'<button data-r="'+l+'">'+rtxt(x[0])+'</button>':rtxt(x[0]))+'</span><b>'+rtxt(x[1])+'</b></div>'}).join('')+
-   (d.note?'<p class="rnote">'+rtxt(d.note)+'</p>':'')+'</div><div><h2>Steps</h2>'+v.st.map(function(x,i){return '<div class="rstep"><i>'+(i+1)+'</i><span>'+rtxt(x[0])+'</span><em aria-hidden="true">'+rtxt(x[1])+'</em></div>'}).join('')+'</div></div>'+recNav(d);
-  ['rlist','rsec','rload'].forEach(function(x){$(x).classList.add('hide')});$('rone').classList.remove('hide');
+   (d.note?'<p class="rnote">'+rtxt(d.note)+'</p>':'')+'</div><div><h2>Steps</h2>'+v.st.map(function(x,i){return '<div class="rstep"><i>'+(i+1)+'</i><span>'+rtxt(x[0])+'</span><em aria-hidden="true">'+rtxt(x[1])+'</em></div>'}).join('')+'</div></div>'+recNav(d)+tasteBox(d);
+  ['rlist','rsec','rload','rfbb'].forEach(function(x){$(x).classList.add('hide')});$('rone').classList.remove('hide');
 }
 var recY=0;
 $('pRec').onclick=function(e){
   var b=e.target.closest('button');if(!b)return;
+  if(b.id==='rfbb'){recY=window.scrollY;tasteList();return}
+  if(b.dataset.fk){b.classList.toggle('on');b.setAttribute('aria-pressed',b.classList.contains('on'));return}
+  if(b.dataset.fs){tasteSend(b);return}
+  if(b.dataset.fc){navigator.clipboard.writeText(tasteText()).then(function(){toast('Copied ✅')},function(){toast('Could not copy')});return}
   if(b.dataset.sec){recSection(b.dataset.sec);window.scrollTo(0,0);return}
   if(b.dataset.back){recSection(recSec==='bases'?'bases':'drinks');window.scrollTo(0,recY);return}
   if(b.dataset.r){if(!$('rlist').classList.contains('hide'))recY=window.scrollY;recShow(b.dataset.r,+b.dataset.k||0);if(b.dataset.k==null)window.scrollTo(0,0)}

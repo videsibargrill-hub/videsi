@@ -398,6 +398,7 @@ async function staffApi(req, env, reply) {
   if (path === '/staff/vapid') return reply({ key: (await vapidKeys(env)).pub });
   if (path === '/staff/feed') return reply({ ok: true, now: Date.now(), events: await feedGet(env), bookings: await bookingsGet(env) });
   if (path === '/staff/sop') return sopApi(req, env, reply);
+  if (path === '/staff/sop/feedback') return tasteApi(req, env, reply);
   if (req.method !== 'POST') return reply({ error: 'POST only' }, 405);
   let b = {}; try { b = JSON.parse(await req.text()); } catch {}
   if (path === '/staff/ack') {
@@ -569,4 +570,16 @@ async function sopApi(req, env, reply) {
   if (old) await env.ALERTS.put('sop_prev', old);
   await env.ALERTS.put('sop', next);
   return reply({ ok: true, count: l.length });
+}
+// Taste feedback on the drinks. One small KV entry per note, so two tablets can never overwrite each other. It never changes the recipes.
+async function tasteApi(req, env, reply) {
+  if (req.method === 'GET') {
+    const l = await env.ALERTS.list({ prefix: 'taste:' });
+    return reply({ ok: true, notes: l.keys.map((k) => k.metadata).filter(Boolean).sort((a, b) => b.ts - a.ts) });
+  }
+  const b = await req.json().catch(() => ({})), cut = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+  const n = { d: cut(b.d, 40), t: cut(b.t, 40), k: cut(b.k, 60), m: cut(b.m, 140), by: cut(b.by, 30), ts: Date.now() };
+  if (!/^[a-z0-9-]+$/.test(n.d) || (!n.k && !n.m)) return reply({ error: 'Pick how it tasted first.' }, 400);
+  await env.ALERTS.put('taste:' + (9e12 - n.ts) + '-' + crypto.randomUUID().slice(0, 8), '1', { metadata: n });
+  return reply({ ok: true, note: n });
 }
