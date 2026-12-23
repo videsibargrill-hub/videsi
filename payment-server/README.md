@@ -72,4 +72,4 @@ To change them: Videsi Orders app → **Videsi SOP** → **Load SOP file** → c
 Taste feedback (`/staff/sop/feedback`, KV keys `taste:…`) stores what staff say about a drink. It never changes a recipe. The page hides it until the live server has this route.
 
 > Careful (Dec 2026): the `videsi-pay` code live in Cloudflare has printer code (`cloudPrnt`) that is **not** in this `worker.js`,
-> and this file has guest-cancel code that may not be live. Do not paste this file over the live code before joining the two.
+> (guest cancel and taste feedback were added to the live code on 2026-12-22; the `Celebration` booking note was not). Do not paste this file over the live code before joining the two.

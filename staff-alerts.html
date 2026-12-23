@@ -328,8 +328,8 @@ function bookingMsg(b,st){
   var when=niceDate(b.date)+(b.time?' at '+b.time:'')+(b.guests?' · '+b.guests+' guests':'');
   if(st==='confirmed')return {sub:'Your table at Videsi is confirmed',txt:'Hi '+first(b.name)+', your table at Videsi Bar & Grill is confirmed ✅\n'+when+
     (/CELEBRATION/.test(b.note||'')?'\n\nYour complimentary Videsi Celebration is booked too: a small cake with a sparkling candle and music for your special moment. We\u2019ll keep it a surprise!':'')+
-    '\n\nWe hold this table just for you and turn away walk-in guests to keep it free. So please cancel only if you really have to, and as early as you can. Last-minute cancellations should be for emergencies only.'+
-    (b.tok?'\n\nNeed to cancel? Use this link:\nhttps://videsibarandgrill.com/cancel.html?id='+b.id+'&t='+b.tok:'')+
+    '\n\nCan\u2019t make it? Please cancel or let us know as soon as you can, so we can give your table to the next waiting guest.'+
+    (b.tok?'\n\nCancel here:\nhttps://videsibarandgrill.com/cancel.html?id='+b.id+'&t='+b.tok:'')+
     '\n\nTo change your date, time or party size, call 548-889-8190. See you soon!'+SIGN};
   if(st==='feedback')return {sub:'Thank you for dining at Videsi',txt:'Hi '+first(b.name)+', thank you for dining with us at Videsi Bar & Grill today. We hope you loved every bite!\n\nHow was your visit? Tell us in 30 seconds:\nhttps://videsibarandgrill.com/feedback.html\n\nYour feedback helps our small family kitchen get better every day. Hope to see you again soon!'+SIGN};
   if(st==='declined')return {sub:'About your Videsi reservation',txt:'Hi '+first(b.name)+', thank you for choosing Videsi. Unfortunately we can’t take a table for '+when+'.\nPlease call 548-889-8190 and we’ll find you another time.'+SIGN};
