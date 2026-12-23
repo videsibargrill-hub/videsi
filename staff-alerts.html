@@ -398,11 +398,13 @@ $('cgo').onclick=codeCheck;$('cin').onkeydown=function(e){if(e.key==='Enter')cod
 $('cexp').onclick=function(){$('cexp').textContent='Preparing…';club('/export').then(function(b){var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='videsi-customers-'+iso(new Date())+'.csv';a.click();$('cexp').textContent='⬇ Download customer list'}).catch(function(e){$('cexp').textContent='⬇ Download customer list';alert(e.message)})};
 $('testb').onclick=function(){$('testb').textContent='Sending…';req('/staff/test',{by:DEV}).then(function(){$('testb').textContent='Test alert';viewMode=false;poll()}).catch(function(e){$('testb').textContent='Test alert';alert(e.message)})};
 // ---------- ring overlay ----------
+// The popup has room for 6 lines: the free cake request goes first so it is never cut off.
+function ringLines(l){var c=/^Celebrat/;return l.filter(function(x){return c.test(x)}).concat(l.filter(function(x){return !c.test(x)&&!/^Request type:/.test(x)}))}
 function showRing(){
   var un=events.filter(function(e){return !e.ack});if(!un.length)return hideRing();
   var e=un[0];$('rk').textContent=e.title;
   var d=[];if(e.name)d.push(e.name);if(e.phone)d.push(fmtPh(e.phone));
-  $('rd').textContent=(d.length?d.join(' · ')+'\n':'')+(e.lines||[]).slice(0,6).join('\n');
+  $('rd').textContent=(d.length?d.join(' · ')+'\n':'')+ringLines(e.lines||[]).slice(0,6).join('\n');
   $('rc').textContent=un.length>1?(un.length+' new alerts waiting'):'';
   $('rok').textContent=un.length>1?'✓ GOT IT ('+un.length+')':'✓ GOT IT';
   $('ring').classList.remove('hide');startRing();
