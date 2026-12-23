@@ -485,10 +485,11 @@ function tasteSend(b){
    .catch(function(e){b.disabled=false;toast('Not saved: '+e.message)});
 }
 // Claude's suggestions (only when the server has the AI key). Asked by itself after 3 new complaints on a drink. Suggestions never change a recipe.
-function tipAuto(id){
+// Waits 70 s first: the server's note list can take up to a minute to show a new note.
+function tipAuto(id){setTimeout(function(){
   var since=(TIPS[id]||{}).ts||0;if(!TAI||TASTE.filter(function(n){return n.d===id&&n.ts>since&&n.k!==TK[0]}).length<3)return;
   tipAsk(id).catch(function(){});
-}
+},70000)}
 function tipAsk(id){return req('/staff/sop/ai',{d:id}).then(function(j){TIPS[id]=j.tip})}
 function tipHtml(){
   if(!TAI&&!Object.keys(TIPS).length)return '';
