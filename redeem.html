@@ -158,7 +158,7 @@
     store.set('videsiStaffName', $('staff').value.trim());
     $('use').disabled = true;
     try {
-      const r = await call('/redeem', { code: $('code').value, staff: $('staff').value, orderTotal: $('total').value });
+      const r = await call('/redeem', { code: $('code').value, staff: $('staff').value });
       const j = await r.json();
       if (!r.ok) { render({ ...j, found: true }); alert(j.error); } else { render(j); alert('Done ✔ Code marked as used. Make sure “Signup 10%” is on the bill in Clover.'); }
     } catch (e) { alert(e.message || 'Could not connect.'); }

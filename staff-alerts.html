@@ -336,10 +336,10 @@ function bookingMsg(b,st){
   if(st==='cancelled')return {sub:'Your Videsi reservation is cancelled',txt:'Hi '+first(b.name)+', your reservation for '+when+' has been cancelled. We hope to see you another time — call 548-889-8190 to rebook.'+SIGN};
 }
 function orderMsg(e,st){
-  var who=first(e.name),ref=e.ref?' #'+e.ref:'';
-  if(st==='accepted')return {sub:'Videsi received your order'+ref,txt:'Hi '+who+', Videsi has accepted your order'+ref+' ✅\nIt will be ready at about '+tstr(e.readyAt)+'.\n\nPickup: 146 King St W, Kitchener. Questions? Call 548-889-8190.'+SIGN};
-  if(st==='ready')return {sub:'Your Videsi order is ready'+ref,txt:'Hi '+who+', your order'+ref+' is ready 🔔 Come pick it up at 146 King St W, Kitchener.'+SIGN};
-  if(st==='done')return {sub:'Thanks for ordering from Videsi'+ref,txt:'Hi '+who+', thank you for picking up your order'+ref+' from Videsi. We hope you enjoy every bite!\n\nHow was your food? Tell us in 30 seconds:\nhttps://videsibarandgrill.com/feedback.html\n\nYour feedback helps our small family kitchen get better every day.'+SIGN};
+  var who=first(e.name),ref=e.ref?' #'+e.ref:'',tbl=e.kind==='table',pre=e.kind==='preorder',at=tstr(readyOf(e)).replace(/\.$/,'');
+  if(st==='accepted')return {sub:'Videsi received your order'+ref,txt:'Hi '+who+', Videsi has accepted your order'+ref+' ✅\n'+(tbl?'We will bring it to your table at about '+at+'.':pre?'Your meal will be ready at about '+at+'. See you at 146 King St W, Kitchener.':'It will be ready at about '+at+'.\n\nPickup: 146 King St W, Kitchener.')+' Questions? Call 548-889-8190.'+SIGN};
+  if(st==='ready')return {sub:'Your Videsi order is ready'+ref,txt:'Hi '+who+', your order'+ref+' is ready 🔔 '+(tbl?'We are bringing it to your table.':pre?'Your table is waiting at 146 King St W, Kitchener.':'Come pick it up at 146 King St W, Kitchener.')+SIGN};
+  if(st==='done')return {sub:'Thanks for ordering from Videsi'+ref,txt:'Hi '+who+', '+(tbl||pre?'thank you for dining with us at Videsi.':'thank you for picking up your order'+ref+' from Videsi.')+' We hope you enjoy every bite!\n\nHow was your food? Tell us in 30 seconds:\nhttps://videsibarandgrill.com/feedback.html\n\nYour feedback helps our small family kitchen get better every day.'+SIGN};
   if(st==='rejected')return {sub:'About your Videsi order'+ref,txt:'Hi '+who+', sorry — we can’t make your order'+ref+' right now. Please call 548-889-8190 and we’ll help you.'+SIGN};
 }
 function smsHref(ph,txt){return 'sms:+1'+ph+(/iPhone|iPad|Macintosh/.test(navigator.userAgent)?'&':'?')+'body='+encodeURIComponent(txt)}
@@ -420,7 +420,15 @@ $('rview').onclick=function(){viewMode=true;hideRing();setTimeout(function(){if(
 function goTab(id){var t=document.querySelector('.tab[data-p="'+id+'"]');if(t)t.onclick()}
 // ---------- helpers ----------
 function fmtPh(p){p=String(p);return p.length===10?p.slice(0,3)+'-'+p.slice(3,6)+'-'+p.slice(6):p}
-function tstr(ts){return new Date(ts).toLocaleTimeString('en-CA',{hour:'numeric',minute:'2-digit'})}
+function tstr(ts){return new Date(ts).toLocaleTimeString('en-CA',{hour:'numeric',minute:'2-digit',timeZone:'America/Toronto'})}
+// The pickup / arrival time the guest asked for (0 when ASAP or a table order)
+function pickAt(e){
+  var s=e.readyText||((e.lines||[]).join(' ').match(/PICKUP (.+?) ·/)||[])[1]||'',t=s.match(/(\d{1,2}):(\d{2})\s*([ap])?/i);if(!t||e.kind==='table')return 0;
+  var h=+t[1];if(t[3])h=h%12+(/p/i.test(t[3])?12:0);
+  var n=new Date(e.ts).toLocaleTimeString('en-GB',{timeZone:'America/Toronto',hour:'2-digit',minute:'2-digit'}).split(':');
+  var at=e.ts-e.ts%60000+(h*60+ +t[2]-(+n[0]%24)*60-n[1])*60000;return at>e.ts?at:0;
+}
+function readyOf(e){return Math.max(e.readyAt||0,pickAt(e))} // never tell a guest it is ready before the time they asked for
 function ago(ts){var m=Math.round((Date.now()-ts)/60000);return m<1?'just now':m<60?m+' min ago':Math.floor(m/60)+' h ago'}
 function dayOf(ts){var d=new Date(ts),t=new Date();var n=Math.round((new Date(t.getFullYear(),t.getMonth(),t.getDate())-new Date(d.getFullYear(),d.getMonth(),d.getDate()))/864e5);return n===0?'Today':n===1?'Yesterday':d.toLocaleDateString('en-CA',{weekday:'long',month:'short',day:'numeric'})}
 function mins(t){var m=String(t||'').match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);if(!m)return 9999;var h=+m[1];if(m[3]){h=h%12;if(/pm/i.test(m[3]))h+=12}return h*60+ +m[2]}
@@ -601,7 +609,7 @@ function renderBoard(){
   var cols=[['New — accept now',function(e){return !e.st}],['Accepted — cooking',function(e){return e.st==='accepted'}],['Ready for pickup',function(e){return e.st==='ready'}],['Done today',function(e){return (e.st==='done'||e.st==='rejected')&&e.stTs>=today.getTime()}]];
   cols.forEach(function(c,ci){
     var col=el('div','col');var list=ords.filter(c[1]);col.appendChild(el('h3',null,c[0]+' ('+list.length+')'));
-    if(ci===1)list.sort(function(a,b){return (a.readyAt||0)-(b.readyAt||0)});
+    if(ci===1)list.sort(function(a,b){return readyOf(a)-readyOf(b)});
     if(!list.length)col.appendChild(el('div','empty',ci===0?'No new orders':'—'));
     list.forEach(function(e){
       var k=el('div','card'+(!e.st?' new':''));
@@ -610,12 +618,14 @@ function renderBoard(){
       if((e.lines||[]).length)k.appendChild(el('div','ln',e.lines.join('\n')));
       if(e.total)k.appendChild(el('div','tot',e.total));
       if(e.warn)k.appendChild(el('div','warn','⚠️ '+e.warn));
-      if(e.st==='accepted'&&e.readyAt){var left=Math.round((e.readyAt-Date.now())/60000);k.appendChild(el('div','cnt'+(left<0?' late':''),left>=0?'Ready in '+left+' min ('+tstr(e.readyAt)+')':'LATE by '+(-left)+' min'))}
+      if(e.st==='accepted'&&e.readyAt){var due=readyOf(e),left=Math.round((due-Date.now())/60000);k.appendChild(el('div','cnt'+(left<0?' late':''),left>=0?'Ready in '+left+' min ('+tstr(due)+')':'LATE by '+(-left)+' min'))}
       if(e.st)k.appendChild(el('div','done',orderStatus(e)+' · '+tstr(e.stTs)));
       var a=el('div','acts');
       if(!e.st){
-        var m=el('div','mins');[10,15,20,30,45].forEach(function(n){var b=el('button',null,'✓ '+n+' min');b.onclick=function(){setOrder(e,'accepted',n)};m.appendChild(b)});
-        k.appendChild(el('div','sub','Accept — ready in:'));k.appendChild(m);
+        var m=el('div','mins'),want=pickAt(e),wait=Math.round((want-Date.now())/60000);
+        if(wait>45){var wb=el('button',null,'✓ Ready at '+tstr(want));wb.onclick=function(){setOrder(e,'accepted',wait)};m.appendChild(wb)}
+        else [10,15,20,30,45].forEach(function(n){var b=el('button',null,'✓ '+n+' min');b.onclick=function(){setOrder(e,'accepted',n)};m.appendChild(b)});
+        k.appendChild(el('div','sub',wait>45?'Accept for the time the guest asked:':'Accept — ready in:'));k.appendChild(m);
         var r=el('button','rej','Reject');r.onclick=function(){if(confirm('Reject this order? Call the guest to let them know.'))setOrder(e,'rejected')};a.appendChild(r);
       }else if(e.st==='accepted'){var rb=el('button','readyb','🔔 Mark ready');rb.onclick=function(){setOrder(e,'ready')};a.appendChild(rb)}
       else if(e.st==='ready'){var db=el('button','ok','✔ Picked up / served');db.onclick=function(){setOrder(e,'done')};a.appendChild(db)}

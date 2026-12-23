@@ -222,16 +222,29 @@ footer a{color:var(--gold2)}
  }
  function totals(){var s=sub(),tx=s*TAX,tp=s*tipPct/100;$('psub').textContent=money(s);$('ptax').textContent=money(tx);$('ptip').textContent=money(tp)+(tipPct?' ('+tipPct+'%)':'');$('ptot').textContent=money(s+tx+tp);
   [].forEach.call(document.querySelectorAll('#ctips button'),function(b){b.classList.toggle('on',+b.dataset.t===tipPct)})}
+ // Restaurant clock (Toronto), whatever the guest's phone is set to. Minutes since midnight.
+ var OPEN=12*60,CLOSE=23*60+30;
+ function nowMin(){var p=new Date().toLocaleTimeString('en-GB',{timeZone:'America/Toronto',hour:'2-digit',minute:'2-digit'}).split(':');return (+p[0]%24)*60+ +p[1]}
+ function clock(m){var h=Math.floor(m/60);return ((h%12)||12)+':'+('0'+m%60).slice(-2)+' '+(h<12?'AM':'PM')}
  function times(){
+  var nx=document.querySelector('#cart section[data-step="3"] [data-next="4"]');
   if(TABLE){$('ctime').innerHTML='<option>Dine-in · Table '+TABLE+'</option>';$('cclosed').textContent='';return}
-  var s=$('ctime'),now=new Date(),o=[],h=now.getHours(),open=h>=12;
-  if(open)o.push('<option>ASAP (about 20–25 min)</option>');
-  var d=new Date(now.getTime()+30*60000); if(!open){d=new Date(now);d.setHours(12,15,0,0)}
-  d.setMinutes(Math.ceil(d.getMinutes()/15)*15,0,0);
-  for(var i=0;i<40;i++){if(d.getHours()>=12&&d.getDate()===(open?now.getDate():d.getDate()))o.push('<option>'+d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'</option>');d=new Date(d.getTime()+15*60000);if(d.getHours()===0)break}
-  s.innerHTML=o.join('');$('cclosed').textContent=open?'':'We open at 12 PM — choose a pickup time from noon.';
+  var n=nowMin(),open=n>=OPEN,o=[];
+  if(open&&n<CLOSE)o.push('<option>ASAP (about 20–25 min)</option>');
+  for(var m=Math.ceil((open?n+30:OPEN+15)/15)*15;m<=CLOSE;m+=15)o.push('<option>'+clock(m)+'</option>');
+  $('ctime').innerHTML=o.join('');$('ctime').hidden=!o.length;nx.disabled=!o.length;nx.style.opacity=o.length?'':'.5';
+  $('cclosed').textContent=!o.length?'Online orders are finished for tonight. We take orders from 12 PM to 11:30 PM.':open?'':'We open at 12 PM — choose a pickup time from noon.';
+ }
+ // Checked again when the guest taps pay: the page may have been open for a while
+ function tooLate(){
+  if(TABLE)return false;
+  var v=$('ctime').value,n=nowMin(),t=v.match(/(\d+):(\d+) (AM|PM)/);
+  if(t?(+t[1]%12+(t[3]==='PM'?12:0))*60+ +t[2]>=n:/ASAP/.test(v)&&n>=OPEN&&n<CLOSE)return false;
+  go(3);if($('ctime').value)$('cclosed').textContent='That time has passed. Please choose a new time.';
+  return true;
  }
  function go(n){
+  if(n===4&&!TABLE&&!$('ctime').value)return;
   if(n>=2&&!count())return;
   if(n>=3&&step===2){var nm=$('cname').value.trim(),ph=$('cphone').value.replace(/\D/g,'');
    if(!nm){$('cerr2').textContent='Please enter your name.';$('cname').focus();return}
@@ -288,6 +301,7 @@ footer a{color:var(--gold2)}
  });
  document.addEventListener('keydown',function(e){if(e.key==='Escape')close()});
  function inPerson(method){
+  if(tooLate())return;
   var d=details(),id='V'+Math.floor(1000+Math.random()*9000),s=sub(),tp=s*tipPct/100;
   var lines=Object.keys(cart).map(function(k){return cart[k].q+' x '+k+' - '+money(cart[k].q*cart[k].p)});
   last='NEW PICKUP ORDER #'+id+'\n'+lines.join('\n')+'\nSubtotal: '+money(s)+'\nHST: '+money(s*TAX)+'\nTip: '+money(tp)+'\nTOTAL: '+money(s*(1+TAX)+tp)+'\nPayment: '+method+' at pickup\nName: '+d.name+'\nPhone: '+d.phone+(d.email?'\nEmail: '+d.email:'')+'\nPickup: '+d.pickup+(d.notes?'\nNotes: '+d.notes:'');
@@ -307,6 +321,7 @@ footer a{color:var(--gold2)}
   var btn=this,err=$('cerr4');err.textContent='';
   if(!PAY_API){err.textContent='Online payment is coming soon — please pay in person.';return}
   if(!/^\S+@\S+\.\S+$/.test($('cemail').value.trim())){err.textContent='Online payment needs your email for the receipt — go back and add it.';return}
+  if(tooLate())return;
   btn.disabled=true;btn.textContent='Opening secure checkout…';
   var items=Object.keys(cart).map(function(k){return {name:k,q:cart[k].q}});
   fetch(PAY_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:items,tipPct:tipPct,customer:details()})})
