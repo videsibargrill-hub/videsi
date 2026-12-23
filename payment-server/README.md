@@ -64,3 +64,9 @@ If nobody taps "Got it" within 5 minutes, every logged-in phone/tablet gets "⏰
 Every confirmation email has a private "cancel" link (`cancel.html?id=…&t=…`). When a guest uses it, the booking
 turns **Cancelled** on the tablet, the tablet rings with "❌ GUEST CANCELLED RESERVATION", and the guest gets a
 cancellation email. Needs the current `worker.js` deployed (no new settings).
+
+### Drinks Recipe tab
+The recipes are stored in `ALERTS` behind the staff PIN. They are not in the website files, because those are public.
+1. `videsi-pay` → Edit code → paste the current `worker.js` → Deploy.
+2. Videsi Orders app → **Drinks Recipe** → **Load recipe file** → choose the recipe `.json` file. Once is enough for every device.
+To change recipes later, load a new file the same way. The one before it is kept in `ALERTS` as `recipes_prev`.
