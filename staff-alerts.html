@@ -154,7 +154,8 @@ main{padding:8px 14px 40px;display:grid;grid-template-columns:repeat(auto-fill,m
 .sc ul{margin:0;padding-left:20px;font-size:18px}.sc li{margin:4px 0}.sc b{color:#ffe7ad}
 .srules{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;text-align:center;font-weight:700}.srules em{display:block;font-style:normal;font-size:32px}
 .rnav{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}.rnav button{min-height:52px;padding:8px 12px;font-size:16px;font-weight:700;background:#0e2719;border:2px solid var(--line);color:var(--txt);text-align:left}.rnav .nx{text-align:right}
-.rfb{margin-top:18px;border:2px solid var(--line);border-radius:14px;padding:12px 14px}.rfb h2{margin:0 0 4px!important}.rfb p{color:var(--muted);margin:0 0 10px}.rfb .fk{display:flex;flex-wrap:wrap;gap:8px}.rfb .fk button{min-height:48px;padding:8px 14px;font-weight:700;background:#0e2719;border:2px solid var(--line);color:var(--txt)}.rfb .fk button.on{background:var(--gold);border-color:var(--gold);color:#13251a}.rfb .fr{display:grid;grid-template-columns:2fr 1fr auto;gap:8px;margin-top:10px}.rfb .fr input{min-width:0;margin:0;min-height:48px;padding:0 12px;font-size:17px;background:#0e2719;color:var(--txt);border:2px solid var(--line);border-radius:12px}.rfb .fr .ok{min-height:48px;padding:0 26px;font-weight:800}@media(max-width:700px){.rfb .fr{grid-template-columns:1fr}}.fbl div{padding:9px 0;border-bottom:1px solid var(--line)}.fbl small{color:var(--muted);display:block}
+.rfb select{min-height:48px;max-width:100%;padding:0 12px;font-size:16px;font-weight:700;background:#0e2719;border:2px solid var(--line);border-radius:12px;color:var(--txt)}.fnew{border:2px solid var(--gold)!important;color:var(--gold)!important}.fbl .fcard{border:2px solid var(--gold2);border-radius:14px;padding:14px;margin-bottom:14px}.fcard p{color:var(--muted);margin:10px 0}.fch{margin-top:10px;font-size:18px}.fch ol{margin:6px 0 0;padding-left:26px}.fst{margin:8px 0 0!important;color:var(--gold)}.fbtn button{min-height:52px;padding:0 20px;font-weight:700;margin-right:10px}.fpin{display:flex;flex-wrap:wrap;gap:10px}.fpin input{min-height:52px;flex:1 1 160px;min-width:0}.fpin button{margin:0}
+.rfb{margin-top:18px;border:2px solid var(--line);border-radius:14px;padding:12px 14px}.rfb h2{margin:0 0 4px!important}.rfb p{color:var(--muted);margin:0 0 10px}.rfb .fk{display:flex;flex-wrap:wrap;gap:8px}.rfb .fk button{min-height:48px;padding:8px 14px;font-weight:700;background:#0e2719;border:2px solid var(--line);color:var(--txt)}.rfb .fk button.on{background:var(--gold);border-color:var(--gold);color:#13251a}.rfb .fr{display:grid;grid-template-columns:2fr 1fr auto;gap:8px;margin-top:10px}.rfb .fr input{min-width:0;margin:0;min-height:48px;padding:0 12px;font-size:17px;background:#0e2719;color:var(--txt);border:2px solid var(--line);border-radius:12px}.rfb .fr .ok{min-height:48px;padding:0 26px;font-weight:800}@media(max-width:700px){.rfb .fr{grid-template-columns:1fr}}.fbl>div{padding:9px 0;border-bottom:1px solid var(--line)}.fbl small{color:var(--muted);display:block}
 /* duties: staff sign in each shift and tick what they did */
 .dsec{grid-template-columns:repeat(4,1fr)}@media(max-width:700px){.dsec{grid-template-columns:1fr 1fr}.dsec button:first-child{grid-column:auto}.tab:last-child{grid-column:1/-1}}
 .dsign{background:var(--card);border:2px solid var(--gold2);border-radius:14px;padding:12px 14px;margin-bottom:14px}.dsign h2{margin:0 0 4px!important}.dsign p{margin:0 0 10px;color:var(--muted)}.dsign p.no{color:#ffb3b3;margin:10px 0 0}
@@ -467,7 +468,7 @@ function openRecipes(){
   if(!RECIPES)try{sopSet(JSON.parse(localStorage.getItem('vs_recipes')||'null'))}catch(e){}
   recSection(recSec);tasteGet();if(recBusy)return;recBusy=true;
   req('/staff/sop').then(function(j){recBusy=false;if(!recOk(j.recipes)){if(!RECIPES)recMsg('Nothing here yet. Tap “Load SOP file” once to add it.');return}
-    var was=JSON.stringify([RECIPES,SERVICE]);sopSet(j);if(JSON.stringify([RECIPES,SERVICE])===was)return;sopKeep();recList();svcShow();tipCheck();
+    var was=JSON.stringify([RECIPES,SERVICE]);sopSet(j);if(JSON.stringify([RECIPES,SERVICE])===was)return;sopKeep();recList();svcShow();fixCheck();
   }).catch(function(e){recBusy=false;if(!RECIPES)recMsg(/POST only|Not found/.test(e.message)?'The server needs the new worker.js first.':'Could not open the SOP. Check the Wi-Fi and tap the tab again.')});
 }
 function recSection(x){
@@ -480,55 +481,79 @@ function svcShow(){
   var v=SERVICE;if(!v){$('rsvc').innerHTML='<p class="rmsg">'+(RECIPES?'No service steps in the file yet.':'Opening…')+'</p>';return}
   $('rsvc').innerHTML='<h2>'+rtxt(v.setup)+'</h2><div class="sph">'+(v.photos||[]).map(rimg).join('')+'</div><div class="sgrid">'+
    v.steps.map(function(t){return '<div class="sc"><h3><i>'+rtxt(t.n)+'</i><span>'+rtxt(t.t)+'</span>'+(rimg(t.img)||'<em aria-hidden="true">'+rtxt(t.e)+'</em>')+'</h3><ul>'+t.l.map(function(x){return '<li>'+rtxt(x)+'</li>'}).join('')+'</ul></div>'}).join('')+'</div>'+
-   '<h2>Golden rules</h2><div class="srules">'+(v.rules||[]).map(function(x){return '<div><em aria-hidden="true">'+rtxt(x[0])+'</em>'+rtxt(x[1])+'</div>'}).join('')+'</div>';
+   '<h2>Golden rules</h2><div class="srules">'+(v.rules||[]).map(function(x){return '<div><em aria-hidden="true">'+rtxt(x[0])+'</em>'+rtxt(x[1])+'</div>'}).join('')+'</div>'+svcBox();
 }
 function recMsg(t){$('rsvc').innerHTML='';$('rsvc').appendChild(el('p','rmsg',t));var r=$('rrows');r.innerHTML='';r.appendChild(el('p','rmsg',t))}
 function recList(){
   if(!RECIPES){recMsg('Opening recipes…');return}
+  $('rload').classList.add('hide'); // only for the very first load. After that, changes come from approved feedback
   var bs=recSec==='bases',w=bs?[]:rplain($('rfind').value).trim().split(' ').filter(Boolean),h='',sec='';
   RECIPES.filter(function(d){if(bs?!isBase(d):!w.length&&isBase(d))return false;var t=rplain([d.t,d.desc,d.sec].concat(d.v.map(function(v){return v.n+' '+v.ing.map(function(x){return x[0]}).join(' ')})).join(' '));return w.every(function(x){return (' '+t).indexOf(' '+x)>=0})})
    .forEach(function(d){var g=isBase(d)?'Bases · Make in the morning or ahead':d.sec;if(g!==sec){h+=(sec?'</div>':'')+'<h2>'+rtxt(g)+'</h2><div class="rgrid">';sec=g}h+='<button class="rrow" data-r="'+rtxt(d.id)+'"><i style="background:'+rcol(d.c)+'"></i><span>'+rtxt(d.t)+(d.desc?'<small>'+rtxt(d.desc)+'</small>':'')+'</span></button>'});
   if(h)$('rrows').innerHTML=h+'</div>';else{$('rrows').innerHTML='<p class="rmsg">No drink found. Try a shorter word.</p>'}
 }
-// Taste feedback: staff make the standard recipe, then say how it tasted. It never changes a recipe by itself.
-var TASTE=null,TAI=false,TIPS={},TK=['👍 Good','Too sweet','Too sour','Too strong','Too weak'];
-function tasteGet(){req('/staff/sop/feedback').then(function(j){TASTE=Array.isArray(j.notes)?j.notes:null;TAI=!!j.ai;TIPS=j.tips||{};tasteBtn();tipCheck()}).catch(function(){})} // hidden until the server has it
-function tasteBtn(){var b=$('rfbb'),on=TASTE&&$('rone').classList.contains('hide');b.classList.toggle('hide',!on);b.textContent='📝 Taste feedback'+(TASTE&&TASTE.length?' ('+TASTE.length+')':'')}
+// Staff feedback on the drinks and the floor service. Each note becomes one exact change (Claude writes it on the server).
+// Nothing changes until the manager approves it here with the manager PIN. Then the live recipe or service step changes by itself.
+var TASTE=null,TAI=false,FIXES={},TK=['👍 Good','Too sweet','Too sour','Too strong','Too weak'];
+function tasteGet(){req('/staff/sop/feedback').then(function(j){ // the server's list can be a minute behind, so keep what this screen already knows
+  var l=Array.isArray(j.notes)?j.notes:null,had=l&&(TASTE||[]).filter(function(n){return Date.now()-n.ts<180000&&!l.some(function(x){return x.id===n.id})});
+  TASTE=l&&had.concat(l);TAI=!!j.ai&&Array.isArray(j.fixes);(j.fixes||[]).forEach(function(f){var o=FIXES[f.id];if(!o||o.st==='wait'&&o.at<=f.at)FIXES[f.id]=f});
+  tasteBtn();if(!$('rsvc').querySelector('.rfb'))svcShow();if($('rone').querySelector('.fbl')&&!$('rone').querySelector('.fpin'))tasteList(1);fixCheck()}).catch(function(){})} // hidden until the server has it
+function fixWait(){return Object.keys(FIXES).map(function(k){return FIXES[k]}).filter(function(f){return f.st==='wait'}).sort(function(a,b){return b.ts-a.ts})}
+function tasteBtn(){var b=$('rfbb'),on=TASTE&&$('rone').classList.contains('hide'),w=fixWait().length;b.classList.toggle('hide',!on);b.classList.toggle('fnew',!!w);b.textContent='📝 Staff feedback'+(TASTE&&TASTE.length?' ('+TASTE.length+')':'')+(w?' · '+w+' to approve':'')}
+function tasteForm(d,h,p,pick){return '<div class="rfb"><h2>'+h+'</h2><p>'+p+' Your note becomes a change. The manager approves it first.</p>'+pick+'<div class="fr"><input data-fm maxlength="140" placeholder="What should we change?" aria-label="What should we change"><input data-fn maxlength="30" placeholder="Your name" aria-label="Your name"><button class="ok" data-fs="'+rtxt(d)+'">Send</button></div></div>'}
 function tasteBox(d){
   if(!TASTE||isBase(d)||d.sec==='Help')return '';
-  var l=TASTE.filter(function(n){return n.d===d.id}),c=TK.map(function(k){var q=l.filter(function(n){return n.k.split(', ').indexOf(k)>=0}).length;return q?k+' '+q:''}).filter(Boolean).join(' · ');
-  return '<div class="rfb"><h2>Made it? How did it taste?</h2><p>Always make it exactly like this recipe. Your feedback goes to the owner.'+(c?'<br>So far: '+rtxt(c):'')+'</p><div class="fk">'+TK.map(function(k){return '<button data-fk="'+k+'" aria-pressed="false">'+k+'</button>'}).join('')+'</div>'+
-   '<div class="fr"><input id="fbm" maxlength="140" placeholder="Anything else? (optional)" aria-label="Anything else"><input id="fbn" maxlength="30" placeholder="Your name" aria-label="Your name"><button class="ok" data-fs="'+rtxt(d.id)+'">Send</button></div></div>';
+  return tasteForm(d.id,'Made it? How did it taste?','Always make it exactly like this recipe.','<div class="fk">'+TK.map(function(k){return '<button data-fk="'+k+'" aria-pressed="false">'+k+'</button>'}).join('')+'</div>');
 }
+function svcBox(){return !TASTE||!TAI?'':tasteForm('service','How can we make service better?','For the floor and the bar, not the kitchen.','<div class="fk"><select data-fp aria-label="Which step"><option value="">Which step? (optional)</option>'+SERVICE.steps.map(function(t){return '<option>'+rtxt(t.t)+'</option>'}).join('')+'</select></div>')}
 function tasteSend(b){
-  var d=RECIPES.find(function(x){return x.id===b.dataset.fs}),p=$('rone').querySelector('.rpick .on'),k=[].map.call($('rone').querySelectorAll('[data-fk].on'),function(x){return x.dataset.fk}).join(', '),m=$('fbm').value.trim();
-  if(!k&&!m){toast('Tap how it tasted first');return}
-  b.disabled=true;req('/staff/sop/feedback',{d:d.id,t:(rplain(d.t)&&d.t)+(p?' ('+p.textContent+')':''),k:k,m:m,by:$('fbn').value.trim()||DEV}).then(function(j){TASTE.unshift(j.note);setTimeout(tasteGet,70000);b.closest('.rfb').innerHTML='<h2>Thank you! Feedback saved ✅</h2>'})
+  var x=b.closest('.rfb'),svc=b.dataset.fs==='service',d=RECIPES.find(function(r){return r.id===b.dataset.fs}),p=$('rone').querySelector('.rpick .on'),k=[].map.call(x.querySelectorAll('[data-fk].on'),function(q){return q.dataset.fk}).join(', '),m=x.querySelector('[data-fm]').value.trim(),
+   t=svc?'Service'+(x.querySelector('[data-fp]').value?': '+x.querySelector('[data-fp]').value:''):d.t+(p?' ('+p.textContent+')':'');
+  if(!k&&!m){toast(svc?'Write what we should change':'Tap how it tasted first');return}
+  b.disabled=true;req('/staff/sop/feedback',{d:b.dataset.fs,t:t,k:k,m:m,by:x.querySelector('[data-fn]').value.trim()||DEV}).then(function(j){TASTE.unshift(j.note);x.innerHTML='<h2>Thank you! Feedback saved ✅</h2><p>The manager will see it.</p>';fixCheck()})
    .catch(function(e){b.disabled=false;toast('Not saved: '+e.message)});
 }
-// Claude's suggestions (only when the server has the AI key). Asked by itself after 3 new complaints on a drink. Suggestions never change a recipe.
-// Checked every time the notes load, on any device, and 70 s after a new note (the server's note list can take up to a minute to show it).
-var TIPQ={};
-function tipCheck(){
-  if(!TAI||!TASTE||!RECIPES)return;
-  RECIPES.forEach(function(r){var id=r.id,since=(TIPS[id]||{}).ts||0;
-    if(TIPQ[id]||TASTE.filter(function(n){return n.d===id&&n.ts>since&&n.k!==TK[0]}).length<3)return;
-    TIPQ[id]=1;tipAsk(id).catch(function(){}).then(function(){delete TIPQ[id]})});
+var FIXQ={},FIXON=false;
+function fixNeeds(n){return n.id&&!FIXES[n.id]&&!(n.k===TK[0]&&!n.m)}
+function fixCheck(){ // one note at a time, each note once per visit
+  if(!TAI||!TASTE||FIXON)return;var n=TASTE.filter(function(x){return fixNeeds(x)&&!FIXQ[x.id]})[0];if(!n)return;
+  FIXQ[n.id]=1;FIXON=true;fixAsk(n.id).catch(function(){}).then(function(){FIXON=false;tasteBtn();if($('rone').querySelector('.fbl')&&!$('rone').querySelector('.fpin'))tasteList(1);fixCheck()});
 }
-function tipAsk(id){return req('/staff/sop/ai',{d:id}).then(function(j){TIPS[id]=j.tip})}
-function tipHtml(){
-  if(!TAI&&!Object.keys(TIPS).length)return '';
-  var ids=TASTE.map(function(n){return n.d}).filter(function(x,i,a){return a.indexOf(x)===i});if(!ids.length)return '';
-  return '<h2>AI suggestions</h2><p class="rnote">Not official. Follow the recipe until the owner changes it.</p>'+ids.map(function(id){
-    var p=TIPS[id],d=RECIPES.find(function(x){return x.id===id});if(!d)return '';
-    return '<div><b>'+rtxt(d.t)+'</b>'+(p?': '+rtxt(p.summary)+p.changes.map(function(c){return '<br>• '+rtxt(c.item)+': '+rtxt(c.from)+' → <b>'+rtxt(c.to)+'</b> ('+rtxt(c.why)+')'}).join('')+'<small>From '+rtxt(p.n)+' notes · '+rtxt(new Date(p.ts).toLocaleDateString('en-CA'))+'</small>':'')+
-     (TAI?'<button class="callb" style="margin-top:8px" data-ai="'+rtxt(id)+'">'+(p?'Ask AI again':'Ask AI')+'</button>':'')+'</div>'}).join('')+'<h2>Staff notes</h2>';
+function fixAsk(id){return req('/staff/sop/ai',{id:id}).then(function(j){FIXES[id]=j.fix})}
+function fixNote(n){return '“'+rtxt([n.k,n.m].filter(Boolean).join('. '))+'”<small>'+rtxt(n.by)+' · '+rtxt(new Date(n.ts).toLocaleDateString('en-CA'))+'</small>'}
+function fixWhat(f){
+  return (f.edits||[]).map(function(e){var v=e.v?rtxt(e.v)+': ':'';return '<div class="fch">'+(!e.from?'➕ '+v+'Add <b>'+rtxt(e.item)+' '+rtxt(e.to)+'</b>':!e.to?'➖ '+v+'Remove <b>'+rtxt(e.item)+'</b>':'✏️ '+v+rtxt(e.item)+': '+rtxt(e.from)+' → <b>'+rtxt(e.to)+'</b>')+'</div>'}).join('')+
+   (f.lines||[]).map(function(x){return '<div class="fch">📋 New '+(f.d==='service'?'lines for “'+rtxt(f.step)+'”':'steps'+(x.v?' ('+rtxt(x.v)+')':''))+':<ol>'+x.l.map(function(t){return '<li>'+rtxt(t)+'</li>'}).join('')+'</ol></div>'}).join('')+(f.warn?'<div class="fch">⚠️ '+rtxt(f.warn)+'</div>':'');
 }
-function tasteText(){return 'Videsi taste feedback:\n'+TASTE.map(function(n){return '- '+n.t+': '+[n.k,n.m].filter(Boolean).join('. ')+' ('+n.by+', '+new Date(n.ts).toLocaleDateString('en-CA')+')'}).join('\n')}
-function tasteList(){
-  $('rone').innerHTML='<div class="rtop" style="background:#1d4d22"><button class="rback" data-back="1">‹ Back</button><div><h1>Taste feedback</h1></div><div>'+(TASTE.length?'<button class="rback" data-fc="1">Copy all</button>':'')+'</div></div><div class="fbl">'+tipHtml()+
-   (TASTE.map(function(n){return '<div><b>'+rtxt(n.t)+'</b>: '+rtxt([n.k,n.m].filter(Boolean).join('. '))+'<small>'+rtxt(n.by)+' · '+rtxt(new Date(n.ts).toLocaleDateString('en-CA'))+'</small></div>'}).join('')||'<p class="rmsg">No feedback yet.</p>')+'</div>';
-  ['rlist','rsec','rload','rfbb','rsvc'].forEach(function(x){$(x).classList.add('hide')});$('rone').classList.remove('hide');window.scrollTo(0,0);
+function fixState(n){var f=FIXES[n.id];
+  if(!f)return fixNeeds(n)&&TAI?(FIXQ[n.id]&&FIXON?'⏳ Writing the change…':'<button class="callb" data-ai="'+rtxt(n.id)+'">Write the change</button>'):'';
+  return f.st==='wait'?'⏳ Waiting for the manager':f.st==='yes'?'✅ Approved. The '+(f.d==='service'?'service step':'recipe')+' is updated.':f.st==='no'?'✖️ Not changed by the manager':'👌 '+rtxt(f.say);
+}
+function tasteText(){return 'Videsi staff feedback:\n'+TASTE.map(function(n){return '- '+n.t+': '+[n.k,n.m].filter(Boolean).join('. ')+' ('+n.by+', '+new Date(n.ts).toLocaleDateString('en-CA')+')'}).join('\n')}
+function tasteList(stay){
+  var w=fixWait();
+  $('rone').innerHTML='<div class="rtop" style="background:#1d4d22"><button class="rback" data-back="1">‹ Back</button><div><h1>Staff feedback</h1></div><div>'+(TASTE.length?'<button class="rback" data-fc="1">Copy all</button>':'')+'</div></div><div class="fbl">'+
+   (w.length?'<h2>For the manager to approve</h2><p class="rnote">Keep following the recipe as it is until the manager approves.</p>'+w.map(function(f){return '<div class="fcard"><b>'+rtxt(f.t)+'</b>: '+fixNote(f)+fixWhat(f)+'<p>'+rtxt(f.say)+'</p><div class="fbtn" data-fid="'+rtxt(f.id)+'"><button class="ok" data-yes="1">✓ Approve</button><button class="callb" data-yes="">Reject</button></div></div>'}).join(''):'')+
+   '<h2>All notes</h2>'+(TASTE.map(function(n){var t=fixState(n);return '<div><b>'+rtxt(n.t)+'</b>: '+fixNote(n)+(t?'<div class="fst">'+t+'</div>':'')+'</div>'}).join('')||'<p class="rmsg">No feedback yet.</p>')+'</div>';
+  ['rlist','rsec','rload','rfbb','rsvc'].forEach(function(x){$(x).classList.add('hide')});$('rone').classList.remove('hide');if(!stay)window.scrollTo(0,0);
+}
+// The manager PIN stays in memory only, for 2 minutes after the last tap, and goes away when the list closes.
+var FPIN='',fpinT=0,FLAST='';
+function fpinKeep(v){FPIN=v;clearTimeout(fpinT);if(v)fpinT=setTimeout(function(){FPIN=''},120000)}
+function fixPin(box,yes,err){box.innerHTML='<div class="fpin"><input type="password" inputmode="numeric" maxlength="40" autocomplete="off" placeholder="Manager PIN" aria-label="Manager PIN"><button class="ok" data-yes="'+yes+'">'+(yes?'✓ Approve':'Reject')+'</button><button class="callb" data-fx="1">Cancel</button></div><p class="fst">'+rtxt(err||'')+'</p>';box.querySelector('input').focus()}
+function fixDecide(b){
+  var box=b.closest('.fbtn'),id=box.dataset.fid,yes=b.dataset.yes,i=box.querySelector('input'),pin=i?i.value.trim():FPIN,f=FIXES[id];
+  if(!pin){fixPin(box,yes,i?'Type the manager PIN.':'');return}
+  [].forEach.call(box.querySelectorAll('button'),function(x){x.disabled=true});
+  req('/staff/sop/decide',{id:id,yes:!!yes,pin:pin,last:FLAST}).then(function(j){
+    fpinKeep(pin);FIXES[id]=j.fix;
+    if(yes){FLAST=id;if(f.d==='service')(SERVICE.steps.find(function(t){return t.t===f.step})||{}).l=f.next;else (RECIPES.find(function(r){return r.id===f.d})||{}).v=f.next;sopKeep();recList();svcShow()}
+    toast(yes?'Approved ✅ The '+(f.d==='service'?'service step':'recipe')+' is updated for everyone':'Not changed');tasteList(1);tasteBtn();
+  }).catch(function(e){
+    if(/changed after/.test(e.message)){fpinKeep(pin);toast(e.message);fixAsk(id).catch(function(){}).then(function(){tasteList(1)});return}
+    if(/PIN/.test(e.message)){fpinKeep('');fixPin(box,yes,e.message);return}
+    toast(e.message);tasteGet();tasteList(1)});
 }
 function recNav(d){ // previous / next, so servers can read one after another
   var l=RECIPES.filter(function(x){return isBase(x)===isBase(d)}),i=l.indexOf(d),b=function(x,c,t){return x?'<button class="'+c+'" data-r="'+rtxt(x.id)+'">'+t+'</button>':'<i></i>'};
@@ -549,13 +574,16 @@ $('pRec').onclick=function(e){
   if(b.id==='rfbb'){recY=window.scrollY;tasteList();return}
   if(b.dataset.fk){b.classList.toggle('on');b.setAttribute('aria-pressed',b.classList.contains('on'));return}
   if(b.dataset.fs){tasteSend(b);return}
-  if(b.dataset.ai){b.disabled=true;b.textContent='Asking…';tipAsk(b.dataset.ai).then(tasteList,function(e){b.disabled=false;b.textContent='Ask AI';toast(e.message)});return}
+  if(b.dataset.ai){b.disabled=true;b.textContent='Writing…';fixAsk(b.dataset.ai).then(function(){tasteList(1)},function(e){b.disabled=false;b.textContent='Write the change';toast(e.message)});return}
+  if(b.dataset.fx){tasteList(1);return}
+  if(b.dataset.yes!=null){fixDecide(b);return}
   if(b.dataset.fc){navigator.clipboard.writeText(tasteText()).then(function(){toast('Copied ✅')},function(){toast('Could not copy')});return}
   if(b.dataset.sec){recSection(b.dataset.sec);window.scrollTo(0,0);return}
-  if(b.dataset.back){recSection(recSec==='bases'?'bases':'drinks');window.scrollTo(0,recY);return}
+  if(b.dataset.back){fpinKeep('');recSection(recSec==='bases'?'bases':'drinks');window.scrollTo(0,recY);return}
   if(b.dataset.r){if(!$('rlist').classList.contains('hide'))recY=window.scrollY;recShow(b.dataset.r,+b.dataset.k||0);if(b.dataset.k==null)window.scrollTo(0,0)}
 };
 $('rfind').oninput=recList;
+$('pRec').onkeydown=function(e){if(e.key==='Enter'&&e.target.closest('.fpin'))e.target.parentNode.querySelector('.ok').click()};
 $('rload').onclick=function(){$('rfile').click()};
 $('rfile').onchange=function(){
   var f=this.files[0];this.value='';if(!f)return;
