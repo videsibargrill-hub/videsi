@@ -565,7 +565,7 @@ $('rfile').onchange=function(){
    .catch(function(e){alert('Not saved: '+e.message)});
 };
 // ---------- DUTIES: sign in per shift, tick each duty, records for the owner. The duty lists live in SERVICE.duties (same private file as the SOP) ----------
-var dutSec='',dutRec=false,dutShown='',dutMonth='',DUT={},dutT=null,dutErr=false,SHIFT={open:'Opening shift',close:'Closing shift'};
+var dutSec='',dutRec=false,dutShown='',dutMonth='',DUT={},dutT=null,dutErr=false,SHIFT={open:'Opening shift',close:'Closing shift'},WHEN={open:'Start of opening shift',dopen:'Opening shift',dclose:'Closing shift',close:'End of closing shift'};
 try{DUT=JSON.parse(localStorage.getItem('vs_duties')||'{}')||{}}catch(e){}
 var DID=localStorage.getItem('vs_did');if(!DID){DID=Math.random().toString(36).slice(2,8);localStorage.setItem('vs_did',DID)}
 function dutDay(){return iso(new Date(Date.now()-4*36e5))} // a shift that ends after midnight still belongs to the day it started
@@ -591,7 +591,7 @@ function dutSend(){ // sends everything not saved yet, so a Wi-Fi drop loses not
 function dutNote(){var n=$('dnote');if(n)n.classList.toggle('hide',!dutErr)}
 function openDuties(){
   dutRec=false;if(!RECIPES)try{sopSet(JSON.parse(localStorage.getItem('vs_recipes')||'null'))}catch(e){}
-  if(!dutSec){var h=new Date().getHours();dutSec=h<4||h>=21?'close':h<11?'open':h<16?'dopen':'dclose'}
+  if(!dutSec){var h=new Date().getHours();dutSec=h<4||h>=22?'close':h<13?'open':h<17?'dopen':'dclose'}
   dutShow();dutSend();
   req('/staff/sop').then(function(j){var was=JSON.stringify(dutLists());if(!sopSet(j))return;sopKeep();if(!dutRec&&JSON.stringify(dutLists())!==was)dutShow()}).catch(function(){if(!dutLists().length)$('dut').innerHTML='<p class="rmsg">Could not open the duties. Check the Wi-Fi and tap the tab again.</p>'});
 }
@@ -599,7 +599,7 @@ function dutShow(){
   var L=dutLists(),box=$('dut');dutShown=dutDay();
   if(!L.length){box.innerHTML='<p class="rmsg">Opening duties…</p>';return}
   var l=L.filter(function(x){return x.id===dutSec})[0]||L[0],st=dutState(l.shift),all=dutItems(l.shift);dutSec=l.id;
-  box.innerHTML='<div class="rsec dsec">'+L.map(function(x){var s=dutState(x.shift),n=0,d=0;x.secs.forEach(function(c){c.l.forEach(function(t){n++;if(s.on[x.id+'|'+t])d++})});return '<button data-l="'+rtxt(x.id)+'" class="'+(x===l?'on':'')+'" aria-pressed="'+(x===l)+'">'+rtxt(x.t)+(x.s?' <small>'+rtxt(x.s)+'</small>':'')+'<small>'+d+' of '+n+' done</small></button>'}).join('')+'</div>'+
+  box.innerHTML='<div class="rsec dsec">'+L.map(function(x){var s=dutState(x.shift),n=0,d=0;x.secs.forEach(function(c){c.l.forEach(function(t){n++;if(s.on[x.id+'|'+t])d++})});return '<button data-l="'+rtxt(x.id)+'" class="'+(x===l?'on':'')+'" aria-pressed="'+(x===l)+'">'+rtxt(x.t)+(WHEN[x.id]?'<small>'+WHEN[x.id]+'</small>':'')+'<small>'+d+' of '+n+' done</small></button>'}).join('')+'</div>'+
    '<div class="dsign"><h2>'+SHIFT[l.shift]+' · '+dutDate(st.day)+'</h2>'+
    (st.fin?'<p style="color:var(--green)">✅ Submitted by '+rtxt(st.fin.by)+' at '+dutTime(st.fin.ts)+'</p>':
     '<p>Tap your name to sign in. Then tick each duty you finish.</p><div class="dn">'+dutStaff().map(function(p){var w=st.who.filter(function(x){return x[0]===p.n})[0],on=p.n===st.me;return '<button data-w="'+rtxt(p.n)+'" class="'+(on?'on':'')+'" aria-pressed="'+on+'">'+rtxt(p.n)+(p.r?'<small>'+rtxt(p.r)+'</small>':'')+(w?'<small>✓ in '+dutTime(w[1])+'</small>':'')+'</button>'}).join('')+'</div>')+
