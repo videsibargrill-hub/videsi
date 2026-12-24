@@ -155,6 +155,15 @@ main{padding:8px 14px 40px;display:grid;grid-template-columns:repeat(auto-fill,m
 .srules{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;text-align:center;font-weight:700}.srules em{display:block;font-style:normal;font-size:32px}
 .rnav{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}.rnav button{min-height:52px;padding:8px 12px;font-size:16px;font-weight:700;background:#0e2719;border:2px solid var(--line);color:var(--txt);text-align:left}.rnav .nx{text-align:right}
 .rfb{margin-top:18px;border:2px solid var(--line);border-radius:14px;padding:12px 14px}.rfb h2{margin:0 0 4px!important}.rfb p{color:var(--muted);margin:0 0 10px}.rfb .fk{display:flex;flex-wrap:wrap;gap:8px}.rfb .fk button{min-height:48px;padding:8px 14px;font-weight:700;background:#0e2719;border:2px solid var(--line);color:var(--txt)}.rfb .fk button.on{background:var(--gold);border-color:var(--gold);color:#13251a}.rfb .fr{display:grid;grid-template-columns:2fr 1fr auto;gap:8px;margin-top:10px}.rfb .fr input{min-width:0;margin:0;min-height:48px;padding:0 12px;font-size:17px;background:#0e2719;color:var(--txt);border:2px solid var(--line);border-radius:12px}.rfb .fr .ok{min-height:48px;padding:0 26px;font-weight:800}@media(max-width:700px){.rfb .fr{grid-template-columns:1fr}}.fbl div{padding:9px 0;border-bottom:1px solid var(--line)}.fbl small{color:var(--muted);display:block}
+/* duties: staff sign in each shift and tick what they did */
+.dsec{grid-template-columns:repeat(4,1fr)}@media(max-width:700px){.dsec{grid-template-columns:1fr 1fr}.dsec button:first-child{grid-column:auto}.tab:last-child{grid-column:1/-1}}
+.dsign{background:var(--card);border:2px solid var(--gold2);border-radius:14px;padding:12px 14px;margin-bottom:14px}.dsign h2{margin:0 0 4px!important}.dsign p{margin:0 0 10px;color:var(--muted)}.dsign p.no{color:#ffb3b3;margin:10px 0 0}
+.dn{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}.dn button{min-height:48px;padding:6px 14px;font-weight:700;background:#0e2719;border:2px solid var(--line);color:var(--txt)}.dn button.on{background:var(--gold);border-color:var(--gold);color:#13251a}.dn small{font-weight:600;margin-left:6px}
+.dfr{display:grid;grid-template-columns:1fr auto;gap:8px}.dfr input{min-width:0;min-height:52px;padding:0 14px;font-size:18px;background:#0e2719;color:var(--txt);border:2px solid var(--line);border-radius:12px}.dfr button{padding:0 26px;font-weight:800}
+.dt{display:flex;width:100%;gap:12px;align-items:flex-start;text-align:left;background:none;color:var(--txt);font-size:18px;line-height:1.3;padding:10px 0;min-height:48px;border-radius:0;border-top:1px solid var(--line)}
+.dt i{flex:none;width:28px;height:28px;border:2px solid var(--gold2);border-radius:8px;font-style:normal;font-weight:900;line-height:24px;text-align:center}.dt.on i{background:var(--green);border-color:var(--green);color:#06210f}.dt small{display:block;color:var(--green);font-size:14px}
+.dfin{width:100%;margin-top:16px;min-height:60px;font-size:20px;font-weight:800}
+.dday{margin:18px 0 0;color:var(--gold);font-size:18px}.dday+.sgrid{margin-top:8px}.dr h3{justify-content:space-between}.dr p{margin:6px 0}.dr .no{color:#ffb3b3}.dr .yes{color:var(--green)}.dr summary{cursor:pointer;padding:10px 0;color:var(--gold)}.dr li small{color:var(--muted)}.dmon{display:flex;gap:10px;align-items:center;margin:4px 0 0}.dmon button{min-height:48px;padding:0 18px;font-weight:700}.dmon b{flex:1;text-align:center;font-size:20px}
 .rmsg{color:var(--muted);padding:26px 0}.rload{margin-top:26px;padding:12px 16px}
 </style></head><body>
 
@@ -188,6 +197,7 @@ main{padding:8px 14px 40px;display:grid;grid-template-columns:repeat(auto-fill,m
   <button class="tab" data-p="pKit">🛒 Kitchen</button>
   <button class="tab" data-p="pCode">🎟 10% Codes</button>
   <button class="tab" data-p="pRec">📋 Videsi SOP</button>
+  <button class="tab" data-p="pDut">✅ Duties</button>
  </div>
  <div class="pane" id="pLive"><div class="chips" id="chips"></div><main id="list"></main></div>
  <div class="pane hide" id="pKit"><main id="kitlist"></main></div>
@@ -206,6 +216,7 @@ main{padding:8px 14px 40px;display:grid;grid-template-columns:repeat(auto-fill,m
   <button class="callb rload hide" id="rfbb"></button>
   <button class="callb rload" id="rload">⬆ Load SOP file</button><input id="rfile" class="hide" type="file" accept=".json,application/json">
  </div></div>
+ <div class="pane hide" id="pDut"><div class="rec" id="dut"></div></div>
  <div class="pane hide" id="pCode"><div class="codes">
   <h2>Check a 10% code</h2>
   <p class="sub">Guest shows the code from their email (VID-XXXXX). Each code works <b>one time only</b>.</p>
@@ -269,7 +280,7 @@ $('startb').onclick=function(){
   beep(0.05);$('start').classList.add('hide');keepAwake();started=true;poll();setInterval(poll,5000);savePin();pushInit().then(function(){if(/OFF/.test($('pushb').textContent))pushOn()});
   try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(function(){})}catch(e){}
 };
-[].forEach.call(document.querySelectorAll('.tab'),function(t){t.onclick=function(){pane=t.dataset.p;[].forEach.call(document.querySelectorAll('.tab'),function(x){x.classList.toggle('on',x===t)});['pLive','pOrd','pCal','pCode','pKit','pRec'].forEach(function(id){$(id).classList.toggle('hide',id!==pane)});if(pane==='pRec')openRecipes();renderAll()}});
+[].forEach.call(document.querySelectorAll('.tab'),function(t){t.onclick=function(){pane=t.dataset.p;[].forEach.call(document.querySelectorAll('.tab'),function(x){x.classList.toggle('on',x===t)});['pLive','pOrd','pCal','pCode','pKit','pRec','pDut'].forEach(function(id){$(id).classList.toggle('hide',id!==pane)});if(pane==='pRec')openRecipes();if(pane==='pDut')openDuties();renderAll()}});
 // ---------- sound ----------
 function tone(f,t0,d,vol){var o=ctx.createOscillator(),g=ctx.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol,t0+0.02);g.gain.setValueAtTime(vol,t0+d-0.05);g.gain.linearRampToValueAtTime(0,t0+d);o.connect(g);g.connect(ctx.destination);o.start(t0);o.stop(t0+d+0.02)}
 function beep(vol){if(!ctx)return;try{ctx.resume();var t=ctx.currentTime+0.02;vol=vol==null?0.5:vol;[880,1175,880,1175].forEach(function(f,i){tone(f,t+i*0.28,0.24,vol)});tone(1568,t+1.25,0.45,vol)}catch(e){}}
@@ -435,7 +446,7 @@ function dayOf(ts){var d=new Date(ts),t=new Date();var n=Math.round((new Date(t.
 function mins(t){var m=String(t||'').match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);if(!m)return 9999;var h=+m[1];if(m[3]){h=h%12;if(/pm/i.test(m[3]))h+=12}return h*60+ +m[2]}
 function inGroup(e,g){if(e.kind==='kitchen')return false;return g==='all'||(GROUPS[g].k||[]).indexOf(e.kind)>=0}
 function callBtn(ph){var a=el('a','callb','📞 '+fmtPh(ph));a.href='tel:+1'+ph;return a}
-function renderAll(){renderTabs();if(pane==='pLive')renderLive();if(pane==='pKit')renderKitchen();if(pane==='pOrd')renderBoard();if(pane==='pCal'&&!adding)renderCal()}
+function renderAll(){renderTabs();if(pane==='pLive')renderLive();if(pane==='pKit')renderKitchen();if(pane==='pOrd')renderBoard();if(pane==='pCal'&&!adding)renderCal();if(pane==='pDut'&&!dutRec&&dutDay()!==dutShown)dutShow()}
 function renderTabs(){
   var nk=events.filter(function(e){return !e.ack&&e.kind==='kitchen'}).length;
   var nl=events.filter(function(e){return !e.ack&&e.kind!=='kitchen'}).length,no=events.filter(function(e){return ORD.indexOf(e.kind)>=0&&!e.st}).length,
@@ -553,6 +564,112 @@ $('rfile').onchange=function(){
     return req('/staff/sop',{recipes:l.recipes,service:l.service,by:DEV}).then(function(){sopSet(l);sopKeep();recList();svcShow();toast('Videsi SOP saved ✅')})})
    .catch(function(e){alert('Not saved: '+e.message)});
 };
+// ---------- DUTIES: sign in per shift, tick each duty, records for the owner. The duty lists live in SERVICE.duties (same private file as the SOP) ----------
+var dutSec='',dutRec=false,dutShown='',dutMonth='',DUT={},dutT=null,dutErr=false,SHIFT={open:'Opening shift',close:'Closing shift'};
+try{DUT=JSON.parse(localStorage.getItem('vs_duties')||'{}')||{}}catch(e){}
+var DID=localStorage.getItem('vs_did');if(!DID){DID=Math.random().toString(36).slice(2,8);localStorage.setItem('vs_did',DID)}
+function dutDay(){return iso(new Date(Date.now()-4*36e5))} // a shift that ends after midnight still belongs to the day it started
+function dutStaff(){return SERVICE&&Array.isArray(SERVICE.staff)?SERVICE.staff:[]}
+function dutLists(){return SERVICE&&Array.isArray(SERVICE.duties)?SERVICE.duties:[]}
+function dutState(shift){var k=dutDay()+':'+shift;return DUT[k]||{day:dutDay(),shift:shift,who:[],me:'',on:{},fin:null}}
+function dutTime(ts){return new Date(ts).toLocaleTimeString('en-CA',{hour:'numeric',minute:'2-digit'})}
+function dutDate(d){return new Date(d+'T12:00').toLocaleDateString('en-CA',{weekday:'long',month:'long',day:'numeric'})}
+function dutItems(shift){var o=[];dutLists().forEach(function(l){if(l.shift===shift)l.secs.forEach(function(s){s.l.forEach(function(t){o.push([l.t+(l.s?' · '+l.s:''),t,l.id+'|'+t])})})});return o}
+function dutKeep(){try{localStorage.setItem('vs_duties',JSON.stringify(DUT))}catch(e){}}
+function dutSave(st,wait){
+  var k=st.day+':'+st.shift;DUT[k]=st;st.dirty=Date.now();
+  st.rows=dutItems(st.shift).map(function(x){var v=st.on[x[2]];return [x[0],x[1].replace(/<\/?b>/g,''),v?v[0]:'',v?v[1]:0]});
+  dutKeep();clearTimeout(dutT);dutT=setTimeout(dutSend,wait||0);
+}
+function dutSend(){ // sends everything not saved yet, so a Wi-Fi drop loses nothing
+  clearTimeout(dutT);
+  var ks=Object.keys(DUT).filter(function(k){return DUT[k].dirty});
+  Object.keys(DUT).forEach(function(k){if(!DUT[k].dirty&&k.slice(0,10)<iso(new Date(Date.now()-3*864e5)))delete DUT[k]});
+  Promise.all(ks.map(function(k){var st=DUT[k],v=st.dirty;return req('/staff/duties',{day:st.day,shift:st.shift,dev:DID,at:DEV,who:st.who,rows:st.rows,fin:st.fin}).then(function(){if(st.dirty===v)st.dirty=0;return true},function(){return false})}))
+   .then(function(a){var bad=a.indexOf(false)>=0;if(bad!==dutErr){dutErr=bad;dutNote()}dutKeep();if(bad){clearTimeout(dutT);dutT=setTimeout(dutSend,30000)}});
+}
+function dutNote(){var n=$('dnote');if(n)n.classList.toggle('hide',!dutErr)}
+function openDuties(){
+  dutRec=false;if(!RECIPES)try{sopSet(JSON.parse(localStorage.getItem('vs_recipes')||'null'))}catch(e){}
+  if(!dutSec){var h=new Date().getHours();dutSec=h<4||h>=21?'close':h<11?'open':h<16?'dopen':'dclose'}
+  dutShow();dutSend();
+  req('/staff/sop').then(function(j){var was=JSON.stringify(dutLists());if(!sopSet(j))return;sopKeep();if(!dutRec&&JSON.stringify(dutLists())!==was)dutShow()}).catch(function(){if(!dutLists().length)$('dut').innerHTML='<p class="rmsg">Could not open the duties. Check the Wi-Fi and tap the tab again.</p>'});
+}
+function dutShow(){
+  var L=dutLists(),box=$('dut');dutShown=dutDay();
+  if(!L.length){box.innerHTML='<p class="rmsg">Opening duties…</p>';return}
+  var l=L.filter(function(x){return x.id===dutSec})[0]||L[0],st=dutState(l.shift),all=dutItems(l.shift);dutSec=l.id;
+  box.innerHTML='<div class="rsec dsec">'+L.map(function(x){var s=dutState(x.shift),n=0,d=0;x.secs.forEach(function(c){c.l.forEach(function(t){n++;if(s.on[x.id+'|'+t])d++})});return '<button data-l="'+rtxt(x.id)+'" class="'+(x===l?'on':'')+'" aria-pressed="'+(x===l)+'">'+rtxt(x.t)+(x.s?' <small>'+rtxt(x.s)+'</small>':'')+'<small>'+d+' of '+n+' done</small></button>'}).join('')+'</div>'+
+   '<div class="dsign"><h2>'+SHIFT[l.shift]+' · '+dutDate(st.day)+'</h2>'+
+   (st.fin?'<p style="color:var(--green)">✅ Finished by '+rtxt(st.fin.by)+' at '+dutTime(st.fin.ts)+'</p><button class="callb" id="dagain" style="min-height:48px;padding:0 18px">Open again</button>':
+    '<p>Tap your name to sign in. Then tick each duty you finish.</p><div class="dn">'+dutStaff().map(function(p){var w=st.who.filter(function(x){return x[0]===p.n})[0],on=p.n===st.me;return '<button data-w="'+rtxt(p.n)+'" class="'+(on?'on':'')+'" aria-pressed="'+on+'">'+rtxt(p.n)+(p.r?'<small>'+rtxt(p.r)+'</small>':'')+(w?'<small>✓ in '+dutTime(w[1])+'</small>':'')+'</button>'}).join('')+'</div>')+
+   '<p class="no'+(dutErr?'':' hide')+'" id="dnote">Not saved yet. Check the Wi-Fi. It will try again by itself.</p></div>'+
+   '<div class="sgrid">'+l.secs.map(function(c){return '<div class="sc"><h3><span>'+rtxt(c.t)+'</span><em aria-hidden="true">'+rtxt(c.e)+'</em></h3>'+c.l.map(function(t){var v=st.on[l.id+'|'+t];return '<button class="dt'+(v?' on':'')+'" aria-pressed="'+!!v+'" data-t="'+rtxt(t)+'"><i aria-hidden="true">'+(v?'✓':'')+'</i><span>'+rtxt(t)+(v?'<small>'+rtxt(v[0])+' · '+dutTime(v[1])+'</small>':'')+'</span></button>'}).join('')+'</div>'}).join('')+'</div>'+
+   (st.fin?'':'<button class="ok dfin" id="dfin">Finish '+SHIFT[l.shift].toLowerCase()+' ('+all.filter(function(x){return st.on[x[2]]}).length+' of '+all.length+' done)</button>')+
+   '<button class="callb rload" id="drec">🔒 Manager records</button>';
+}
+$('dut').onkeydown=function(e){if(e.key==='Enter'&&e.target.id==='opin')$('ogo').click()};
+$('dut').onclick=function(e){
+  var b=e.target.closest('button');if(!b)return;
+  if(b.id==='drec'){dutRec=true;dutMonth=dutDay().slice(0,7);dutLock();window.scrollTo(0,0);return}
+  if(b.id==='ogo'){dutOpen();return}
+  if(b.id==='dback'){dutRec=false;OPIN='';OSET=false;dutShow();window.scrollTo(0,0);return}
+  if(b.dataset.m){var d=new Date(dutMonth+'-15T12:00');d.setMonth(d.getMonth()+ +b.dataset.m);dutMonth=iso(d).slice(0,7);dutRecords();return}
+  if(b.dataset.l){dutSec=b.dataset.l;dutShow();return}
+  if(dutShown!==dutDay()){dutShow();toast('A new day started. Please sign in again.');return}
+  var l=dutLists().filter(function(x){return x.id===dutSec})[0],st=dutState(l.shift);
+  if(b.dataset.w){
+    var n0=b.dataset.w,used=Object.keys(st.on).some(function(k){return st.on[k][0]===n0});
+    if(st.me===n0&&!used){st.who=st.who.filter(function(w){return w[0]!==n0});st.me='';dutSave(st,3000);dutShow();return} // tapped by mistake: tap again to sign out
+    if(!st.who.some(function(w){return w[0]===n0}))st.who.push([n0,Date.now()]);
+    st.me=n0;dutSave(st,3000);dutShow();return}
+  if(b.id==='dagain'){st.fin=null;dutSave(st);dutShow();return}
+  if(b.dataset.t){
+    if(st.fin){toast('This shift is finished. Tap “Open again” to change it.');return}
+    if(!st.me){toast('Tap your name first');window.scrollTo(0,0);return}
+    var k=l.id+'|'+b.dataset.t;if(st.on[k])delete st.on[k];else st.on[k]=[st.me,Date.now()];
+    dutSave(st,15000);dutShow();return}
+  if(b.id==='dfin'){
+    if(!st.me){toast('Tap your name first');window.scrollTo(0,0);return}
+    var n=dutItems(l.shift).filter(function(x){return !st.on[x[2]]}).length;
+    if(n&&!window.confirm(n+(n===1?' duty is':' duties are')+' not ticked. Finish anyway?'))return;
+    st.fin={by:st.me,ts:Date.now()};dutSave(st);dutShow();window.scrollTo(0,0);toast('Thank you, '+st.me+'! Shift saved ✅')}
+};
+// The records open only with the manager's own PIN (not the staff PIN). It is never kept on the tablet.
+var OPIN='',OSET=false; // OSET: the PIN was made in this visit. The server can take a minute to see it, so say so again
+function dutBack(){return '<button class="callb rload" id="dback" style="margin:0 0 14px">‹ Back to duties</button>'}
+function dutLock(){
+  $('dut').innerHTML=dutBack()+'<p class="rmsg">Opening…</p>';
+  req('/staff/duties/records',{}).then(function(j){if(!dutRec)return;
+    $('dut').innerHTML=dutBack()+'<div class="dsign"><h2>🔒 Manager records</h2><p>'+(j.need==='set'?'First time: make your own manager PIN, 6 numbers or more. Do not share it with staff.':'Enter your manager PIN.')+'</p><div class="dfr"><input id="opin" type="password" inputmode="numeric" maxlength="40" autocomplete="off" aria-label="Manager PIN" placeholder="Manager PIN" data-set="'+(j.need==='set'?1:'')+'"><button class="ok" id="ogo">'+(j.need==='set'?'Save PIN':'Open')+'</button></div><p class="no" id="oerr"></p></div>';$('opin').focus()
+  }).catch(function(){if(dutRec)$('dut').innerHTML=dutBack()+'<p class="rmsg">Could not open the records. Check the Wi-Fi and try again.</p>'});
+}
+function dutOpen(){
+  var i=$('opin'),v=i.value.trim(),b=$('ogo');if(v.length<6){$('oerr').textContent='The PIN needs 6 numbers or more.';return}
+  if(i.dataset.set&&i.dataset.first!==v){if(!i.dataset.first){i.dataset.first=v;i.value='';i.placeholder='Same PIN again';$('oerr').textContent='Type the same PIN again to save it.'}else{i.dataset.first='';i.value='';i.placeholder='Manager PIN';$('oerr').textContent='The two PINs were not the same. Start again.'}i.focus();return}
+  b.disabled=true;req('/staff/duties/records',{m:dutMonth,pin:v,set:!!i.dataset.set}).then(function(){if(!dutRec)return;OPIN=v;OSET=!!i.dataset.set;dutRecords()}).catch(function(e){b.disabled=false;i.value='';if($('oerr'))$('oerr').textContent=e.message});
+}
+function dutRecords(){
+  var m=dutMonth,box=$('dut'),now=dutDay(),head=dutBack()+'<div class="dmon"><button class="callb" data-m="-1" aria-label="Month before">‹</button><b>'+new Date(m+'-15T12:00').toLocaleDateString('en-CA',{month:'long',year:'numeric'})+'</b>'+(m<now.slice(0,7)?'<button class="callb" data-m="1" aria-label="Month after">›</button>':'')+'</div>';
+  box.innerHTML=head+'<p class="rmsg">Opening records…</p>';
+  req('/staff/duties/records',{m:m,pin:OPIN,set:OSET}).then(function(j){
+    if(!dutRec||dutMonth!==m)return;
+    var by={},h='';(j.days||[]).forEach(function(r){(by[r.day]=by[r.day]||[]).push(r)});
+    Object.keys(by).sort().reverse().forEach(function(d){
+      h+='<h2 class="dday">'+dutDate(d)+'</h2><div class="sgrid">';
+      ['open','close'].forEach(function(s){
+        var rs=by[d].filter(function(r){return r.shift===s});
+        if(!rs.length){h+='<div class="sc dr"><h3>'+SHIFT[s]+'</h3><p class="'+(d===now?'':'no')+'">'+(d===now?'No sign-in yet':'Nobody signed in')+'</p></div>';return}
+        rs.forEach(function(r){
+          var ok=r.rows.filter(function(x){return x[3]}),miss=r.rows.filter(function(x){return !x[3]});
+          h+='<div class="sc dr"><h3><span>'+SHIFT[s]+'</span><span style="flex:none">'+ok.length+' of '+r.rows.length+'</span></h3><p>'+(r.who.map(function(w){return rtxt(w[0])+' <small>in '+dutTime(w[1])+'</small>'}).join(', ')||'No name')+'</p>'+
+           (r.fin?'<p class="yes">Finished by '+rtxt(r.fin.by)+' at '+dutTime(r.fin.ts)+'</p>':'<p class="no">Not finished</p>')+
+           (miss.length?'<details><summary>Not ticked ('+miss.length+')</summary><ul>'+miss.map(function(x){return '<li>'+rtxt(x[1])+'<br><small>'+rtxt(x[0])+'</small></li>'}).join('')+'</ul></details>':'')+
+           (ok.length?'<details><summary>Done ('+ok.length+')</summary><ul>'+ok.map(function(x){return '<li>'+rtxt(x[1])+'<br><small>'+rtxt(x[2])+' · '+dutTime(x[3])+'</small></li>'}).join('')+'</ul></details>':'')+(rs.length>1?'<p><small>Tablet: '+rtxt(r.at)+'</small></p>':'')+'</div>'})});
+      h+='</div>'});
+    box.innerHTML=head+(h||'<p class="rmsg">No records this month yet.</p>');
+  }).catch(function(e){if(dutRec&&dutMonth===m)box.innerHTML=head+'<p class="rmsg">Could not open the records. Check the Wi-Fi and try again.</p>'});
+}
 // ---------- KITCHEN (supply orders from kitchen.html — kept apart from guests' orders & bookings) ----------
 function renderKitchen(){
   var L=$('kitlist');L.innerHTML='';

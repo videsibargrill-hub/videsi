@@ -400,6 +400,8 @@ async function staffApi(req, env, reply) {
   if (path === '/staff/sop') return sopApi(req, env, reply);
   if (path === '/staff/sop/feedback') return tasteApi(req, env, reply);
   if (path === '/staff/sop/ai') return aiApi(req, env, reply);
+  if (path === '/staff/duties') return dutyApi(req, env, reply);
+  if (path === '/staff/duties/records') return dutyRecords(req, env, reply, ip);
   if (req.method !== 'POST') return reply({ error: 'POST only' }, 405);
   let b = {}; try { b = JSON.parse(await req.text()); } catch {}
   if (path === '/staff/ack') {
@@ -583,6 +585,43 @@ async function tasteApi(req, env, reply) {
   if (!/^[a-z0-9-]+$/.test(n.d) || (!n.k && !n.m)) return reply({ error: 'Pick how it tasted first.' }, 400);
   await env.ALERTS.put('taste:' + (9e12 - n.ts) + '-' + crypto.randomUUID().slice(0, 8), '1', { metadata: n });
   return reply({ ok: true, note: n });
+}
+
+// Duties: who signed in, what they ticked and when. One KV entry per day + shift + tablet, so tablets never overwrite each other. Kept about 13 months.
+async function dutyApi(req, env, reply) {
+  if (req.method !== 'POST') return reply({ error: 'POST only' }, 405);
+  const b = await req.json().catch(() => ({})), cut = (v, n) => String(v == null ? '' : v).trim().slice(0, n), num = (v) => Number(v) || 0;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(b.day) || !/^(open|close)$/.test(b.shift) || !/^[a-z0-9]{1,12}$/.test(b.dev) || !Array.isArray(b.who) || !Array.isArray(b.rows)) return reply({ error: 'This is not a duties record.' }, 400);
+  const r = { day: b.day, shift: b.shift, at: cut(b.at, 30), ts: Date.now(), who: b.who.slice(0, 20).map((x) => [cut(x[0], 30), num(x[1])]),
+    rows: b.rows.slice(0, 120).map((x) => [cut(x[0], 60), cut(x[1], 200), cut(x[2], 30), num(x[3])]), fin: b.fin ? { by: cut(b.fin.by, 30), ts: num(b.fin.ts) } : null };
+  await env.ALERTS.put('duty:' + r.day + ':' + r.shift + ':' + b.dev, JSON.stringify(r), { expirationTtl: 400 * 86400 });
+  return reply({ ok: true });
+}
+
+// Only the manager can read the duty records, with a PIN of their own. The first visit sets it; only a salted hash is stored (KV key ownerpin). Forgot it: delete that key in Cloudflare.
+async function pinHash(pin, salt) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+  const h = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: 50000 }, k, 256);
+  return [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+async function dutyRecords(req, env, reply, ip) {
+  if (req.method !== 'POST') return reply({ error: 'POST only' }, 405);
+  const b = await req.json().catch(() => ({})), pin = String(b.pin || ''), own = await env.ALERTS.get('ownerpin', 'json');
+  if (!pin) return reply({ ok: true, need: own ? 'pin' : 'set' });
+  const fails = parseInt(await env.ALERTS.get('ownfail:' + ip)) || 0;
+  if (fails >= 10) return reply({ error: 'Too many wrong PINs. Try again in an hour.' }, 429);
+  if (!own) {
+    if (!b.set) return reply({ error: 'No manager PIN yet. Go back and open this page again.' }, 400);
+    if (pin.length < 6 || pin.length > 40 || pin === String(env.STAFF_PIN)) return reply({ error: 'Choose another PIN: 6 numbers or more, not the staff PIN.' }, 400);
+    const salt = crypto.randomUUID();
+    await env.ALERTS.put('ownerpin', JSON.stringify({ salt, hash: await pinHash(pin, salt) }));
+  } else if ((await pinHash(pin, own.salt)) !== own.hash) {
+    await env.ALERTS.put('ownfail:' + ip, String(fails + 1), { expirationTtl: 3600 });
+    return reply({ error: 'Wrong manager PIN.' }, 403);
+  }
+  if (!/^\d{4}-\d{2}$/.test(b.m)) return reply({ error: 'Pick a month.' }, 400);
+  const l = await env.ALERTS.list({ prefix: 'duty:' + b.m });
+  return reply({ ok: true, days: (await Promise.all(l.keys.map((k) => env.ALERTS.get(k.name, 'json')))).filter(Boolean) });
 }
 
 // Claude reads the taste notes for one drink and suggests small changes. It only suggests: nothing here writes to the recipes.
