@@ -718,6 +718,7 @@ async function fixDecide(req, env, reply, ip) {
   if (fails >= 10) return reply({ error: 'Too many wrong PINs. Try again in an hour.' }, 429);
   if ((await pinHash(String(b.pin || ''), own.salt)) !== own.hash) {
     await env.ALERTS.put('ownfail:' + ip, String(fails + 1), { expirationTtl: 3600 });
+    await wrongPin(req, env, fails + 1, 'manager PIN');
     return reply({ error: 'Wrong manager PIN.' }, 403);
   }
   const key = 'fix:' + String(b.id || ''), f = await env.ALERTS.get(key, 'json');
