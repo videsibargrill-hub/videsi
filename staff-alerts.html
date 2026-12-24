@@ -248,6 +248,9 @@ var API='https://videsi-pay.videsibargrill.workers.dev';
 var $=function(id){return document.getElementById(id)};
 function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
 var PIN=localStorage.getItem('vs_pin')||'', DEV=localStorage.getItem('vs_dev')||'';
+// A random number for this device, so the owner can say "I know this one" in a login warning
+var DKEY=localStorage.getItem('vs_key');if(!DKEY){DKEY=[].map.call(crypto.getRandomValues(new Uint8Array(12)),function(x){return('0'+x.toString(16)).slice(-2)}).join('');try{localStorage.setItem('vs_key',DKEY)}catch(e){}}
+function devHead(){return DKEY+'|'+encodeURIComponent(DEV||($('dev')&&$('dev').value.trim())||'')}
 var events=[], bookings=[], filter='all', ctx=null, ringTimer=null, lastOk=0, seenIds={}, viewMode=false, started=false;
 var pane='pLive', calMonth=new Date(), selDay=iso(new Date()), adding=false;
 var ORD=['takeout','paid','table','preorder'];
@@ -256,7 +259,7 @@ var KLABEL={reservation:'Table',party:'Private room',catering:'Catering',wedding
 
 function iso(d){return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
 function req(path,body){
-  return fetch(API+path,{method:body?'POST':'GET',headers:{'X-Staff-Pin':PIN,'Content-Type':'text/plain'},body:body?JSON.stringify(body):undefined})
+  return fetch(API+path,{method:body?'POST':'GET',headers:{'X-Staff-Pin':PIN,'X-Staff-Dev':devHead(),'Content-Type':'text/plain'},body:body?JSON.stringify(body):undefined})
    .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||('Error '+r.status));return j})});
 }
 // ---------- lock ----------
@@ -823,7 +826,7 @@ function renderAgenda(){
 
 // ---------- push alerts (ring when the app is closed) ----------
 var swReg=null;
-function savePin(){try{if(window.caches)caches.open('vs-staff').then(function(c){return c.put('/__pin',new Response(PIN))})}catch(e){}}
+function savePin(){try{if(window.caches)caches.open('vs-staff').then(function(c){return Promise.all([c.put('/__pin',new Response(PIN)),c.put('/__dev',new Response(devHead()))])})}catch(e){}}
 function b64ToBytes(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';var r=atob(s),a=new Uint8Array(r.length);for(var i=0;i<r.length;i++)a[i]=r.charCodeAt(i);return a}
 function pushLabel(t){$('pushb').textContent='📲 Alerts when closed: '+t}
 function pushInit(){

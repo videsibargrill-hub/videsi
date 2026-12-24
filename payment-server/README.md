@@ -73,5 +73,13 @@ Taste feedback (`/staff/sop/feedback`, KV keys `taste:…`) stores what staff sa
 
 AI suggestions (`/staff/sop/ai`) send one drink's recipe and its taste notes (no staff names) to Claude Haiku 5.5. Needs the Secret `ANTHROPIC_API_KEY` in Cloudflare (never in these files). Max 40 calls a day. It only suggests.
 
+### Login warnings (the staff PIN used away from the restaurant)
+The owner gets a Telegram message with a link to say "this is the restaurant Wi-Fi" or "I know this device". Nothing is blocked.
+It also warns after 5 wrong PINs. Off until these two are set in `videsi-pay` → Settings → Variables and Secrets (type *Secret*):
+- **OWNER_TG_TOKEN** = the owner's own bot, from @BotFather. Delete it to disconnect the bot.
+- **OWNER_TG_CHAT** = the owner's own chat id (not the staff group). The owner must have pressed Start in the bot.
+
+A "connected" message arrives within 5 minutes. If the restaurant's internet address changes, the next warning says so: open its link and choose "This is the restaurant Wi-Fi" again.
+
 > Careful (Dec 2026): the `videsi-pay` code live in Cloudflare has printer code (`cloudPrnt`) that is **not** in this `worker.js`,
 > (guest cancel and taste feedback were added to the live code on 2026-12-22; the `Celebration` booking note was not). Do not paste this file over the live code before joining the two.

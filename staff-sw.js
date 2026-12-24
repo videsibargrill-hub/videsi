@@ -5,8 +5,8 @@ var APP = '/staff-alerts.html';
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
 
-function getPin() {
-  return caches.open('vs-staff').then(function (c) { return c.match('/__pin'); })
+function getSaved(key) {
+  return caches.open('vs-staff').then(function (c) { return c.match(key); })
     .then(function (r) { return r ? r.text() : ''; }).catch(function () { return ''; });
 }
 
@@ -17,8 +17,8 @@ self.addEventListener('push', function (event) {
     if (wins.some(function (w) { return w.visibilityState === 'visible' && w.url.indexOf(APP) >= 0; })) return;
     var title = '🔔 New Videsi alert', body = 'Open Videsi Orders to see it.', count = 0;
     try {
-      var pin = await getPin();
-      var r = await fetch(API + '/staff/feed', { headers: { 'X-Staff-Pin': pin } });
+      var pin = await getSaved('/__pin'), dev = await getSaved('/__dev');
+      var r = await fetch(API + '/staff/feed', { headers: { 'X-Staff-Pin': pin, 'X-Staff-Dev': dev } });
       var j = await r.json();
       var un = (j.events || []).filter(function (e) { return !e.ack; });
       count = un.length;

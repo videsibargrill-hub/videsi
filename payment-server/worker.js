@@ -18,13 +18,13 @@ const HST = 1300000; // 13% in Clover's rate format (10% = 1000000)
 
 export default {
   // Cron trigger (every minute): re-alert phones when nobody tapped "Got it" for 5 minutes
-  async scheduled(event, env, ctx) { ctx.waitUntil(remindUnanswered(env)); },
+  async scheduled(event, env, ctx) { ctx.waitUntil(remindUnanswered(env)); ctx.waitUntil(ownerCron(env)); },
   async fetch(req, env, ctx) {
     const site = env.SITE || 'https://videsibarandgrill.com';
     const cors = {
       'Access-Control-Allow-Origin': site,
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, X-Staff-Pin',
+      'Access-Control-Allow-Headers': 'Content-Type, X-Staff-Pin, X-Staff-Dev',
     };
     const reply = (obj, status = 200) =>
       new Response(JSON.stringify(obj), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -32,7 +32,8 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
     if (new URL(req.url).pathname === '/webhook') return webhook(req, env, ctx);
     if (new URL(req.url).pathname === '/alerts-setup') return alertsSetup(env);
-    if (new URL(req.url).pathname.startsWith('/staff/')) return staffApi(req, env, reply);
+    if (new URL(req.url).pathname.startsWith('/staff/')) return staffApi(req, env, reply, ctx);
+    if (new URL(req.url).pathname === '/login-check') return loginCheck(req, env);
     if (new URL(req.url).pathname.startsWith('/guest/')) return guestApi(req, env, ctx, reply);
     if (req.method !== 'POST') return reply({ error: 'POST only' }, 405);
 
@@ -384,7 +385,7 @@ async function feedPush(env, ev) {
   feed.unshift(ev);
   await env.ALERTS.put('feed', JSON.stringify(feed.slice(0, 400)));
 }
-async function staffApi(req, env, reply) {
+async function staffApi(req, env, reply, ctx) {
   if (!env.ALERTS) return reply({ error: 'Alert storage (ALERTS) is not connected on the server yet.' }, 503);
   if (!env.STAFF_PIN) return reply({ error: 'STAFF_PIN is not set on the server yet.' }, 503);
   const ip = req.headers.get('CF-Connecting-IP') || 'x';
@@ -392,9 +393,11 @@ async function staffApi(req, env, reply) {
   if (fails >= 10) return reply({ error: 'Too many wrong PINs. Try again in an hour.' }, 429);
   if (String(req.headers.get('X-Staff-Pin') || '') !== String(env.STAFF_PIN)) {
     await env.ALERTS.put('pinfail:' + ip, String(fails + 1), { expirationTtl: 3600 });
+    ctx.waitUntil(wrongPin(req, env, fails + 1, 'staff PIN'));
     return reply({ error: 'Wrong PIN.' }, 401);
   }
   const path = new URL(req.url).pathname;
+  if (path !== '/staff/vapid') ctx.waitUntil(watchLogin(req, env)); // vapid gives out nothing private, and the guest message script calls it from Google's servers
   if (path === '/staff/vapid') return reply({ key: (await vapidKeys(env)).pub });
   if (path === '/staff/feed') return reply({ ok: true, now: Date.now(), events: await feedGet(env), bookings: await bookingsGet(env) });
   if (path === '/staff/sop') return sopApi(req, env, reply);
@@ -617,6 +620,7 @@ async function dutyRecords(req, env, reply, ip) {
     await env.ALERTS.put('ownerpin', JSON.stringify({ salt, hash: await pinHash(pin, salt) }));
   } else if ((await pinHash(pin, own.salt)) !== own.hash) {
     await env.ALERTS.put('ownfail:' + ip, String(fails + 1), { expirationTtl: 3600 });
+    await wrongPin(req, env, fails + 1, 'manager PIN');
     return reply({ error: 'Wrong manager PIN.' }, 403);
   }
   if (!/^\d{4}-\d{2}$/.test(b.m)) return reply({ error: 'Pick a month.' }, 400);
@@ -663,4 +667,117 @@ async function aiApi(req, env, reply) {
   const tips = (await env.ALERTS.get('aitips', 'json')) || {}; tips[r.id] = tip;
   await env.ALERTS.put('aitips', JSON.stringify(tips));
   return reply({ ok: true, tip });
+}
+
+// ---------- Login warnings: tell the owner when the staff PIN is used away from the restaurant's Wi-Fi ----------
+// It only warns, it never blocks. The owner taps the link in the warning to say "this is the restaurant" or "this is my phone".
+// It goes to the owner's own Telegram chat (not the staff group). Settings, in Cloudflare only: the Secrets OWNER_TG_TOKEN (the bot) and
+// OWNER_TG_CHAT (the owner's chat id). To disconnect the bot, delete OWNER_TG_TOKEN: the warnings stop, nothing else changes.
+// KV: trust {nets, devs}, lw:<token> (one warning, 7 days), warned:<device> (1 day), wcount:<day>, home:<device> (seen on the restaurant Wi-Fi, 60 days), tgok.
+const WARN_MAX = 15; // warnings a day, so a flood can't bury the owner's chat
+const quiet = new Map(); // this server's memory: device + network already checked, so the 5-second refresh costs no KV reads
+let badPins = 0;
+
+// Same connection = same IPv4 address, or same first half (/64) of an IPv6 address
+function netOf(ip) {
+  if (!ip.includes(':')) return ip;
+  const [a, b] = ip.toLowerCase().split('::'), l = a ? a.split(':') : [], r = b ? b.split(':') : [];
+  const full = b === undefined ? l : [...l, ...Array(Math.max(0, 8 - l.length - r.length)).fill('0'), ...r];
+  return full.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, '')).join(':') + '::/64';
+}
+function whoIs(req) {
+  const cf = req.cf || {}, [id, nm] = String(req.headers.get('X-Staff-Dev') || '').split('|');
+  let name = ''; try { name = decodeURIComponent(nm || '').slice(0, 40); } catch {}
+  const ip = req.headers.get('CF-Connecting-IP') || 'x', net = netOf(ip), known = /^[a-z0-9-]{16,40}$/.test(id);
+  return { ip, net, dev: known ? id : '', key: known ? id : net, name, where: [cf.city, cf.region, cf.country].filter(Boolean).join(', ') || 'unknown place', isp: cf.asOrganization || 'unknown' };
+}
+async function trustGet(env) { return { nets: [], devs: [], ...((await env.ALERTS.get('trust', 'json')) || {}) }; }
+function newQuiet(k, ms) { if (quiet.size > 500) quiet.clear(); quiet.set(k, Date.now() + ms); }
+
+async function watchLogin(req, env) {
+  if (!ownerOn(env)) return;
+  try {
+    const w = whoIs(req), k = w.key + ' ' + w.net;
+    if (quiet.get(k) > Date.now()) return;
+    newQuiet(k, 10 * 60000);
+    const t = await trustGet(env), hk = 'home:' + (await sha(w.key));
+    if (t.nets.some((x) => x.id === w.net)) { if (w.dev && !(await env.ALERTS.get(hk))) await env.ALERTS.put(hk, '1', { expirationTtl: 60 * 86400 }); return; }
+    if (w.dev && t.devs.some((x) => x.id === w.dev)) return;
+    const wk = 'warned:' + (await sha(w.key));
+    if (await env.ALERTS.get(wk)) return;
+    const home = w.dev && (await env.ALERTS.get(hk)), tok = newTok();
+    await env.ALERTS.put('lw:' + tok, JSON.stringify({ ...w, ts: Date.now() }), { expirationTtl: 7 * 86400 });
+    const ok = await warnOwner(env, '⚠️ Videsi Orders opened outside the restaurant',
+      'Someone opened Videsi Orders with the staff PIN. They are not on a Wi-Fi you approved.\n\n' + about(w, Date.now()) +
+      (home ? '\n\nThis same device was on the restaurant Wi-Fi before. If it is at the restaurant now, the restaurant internet address has changed.' : '') +
+      '\n\nDo you know this device? Open this link and choose:\n' + new URL(req.url).origin + '/login-check?t=' + tok +
+      '\n\nIf you do not know it, change the staff PIN now.');
+    if (ok) await env.ALERTS.put(wk, '1', { expirationTtl: 86400 });
+  } catch (e) { console.error('login warning failed', String(e)); }
+}
+async function wrongPin(req, env, n, what) {
+  try {
+    badPins++;
+    if (!ownerOn(env)) return;
+    if (n !== 5 && badPins % 25) return;
+    const w = whoIs(req);
+    await warnOwner(env, '⚠️ Wrong PIN many times on Videsi Orders',
+      (n === 5 ? 'Someone typed a wrong ' + what + ' 5 times.' : 'There were ' + badPins + ' wrong PINs, some may be from different internet connections.') +
+      '\n\nThe last one:\n' + about(w, Date.now()) + '\n\nAfter 10 wrong tries, that internet connection is blocked for up to 1 hour. If this was not your staff, someone may be guessing the PIN.');
+  } catch (e) { console.error('wrong PIN warning failed', String(e)); }
+}
+function about(w, ts) {
+  return 'Device name: ' + (w.name || 'not given') + '\nNear: ' + w.where + ' (a guess from the internet address)\nInternet company: ' + w.isp + '\nInternet address: ' + w.ip +
+    '\nTime: ' + new Date(ts).toLocaleString('en-CA', { timeZone: 'America/Toronto', dateStyle: 'medium', timeStyle: 'short' });
+}
+async function sha(t) { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].slice(0, 16).map((x) => x.toString(16).padStart(2, '0')).join(''); }
+async function warnOwner(env, subject, text) {
+  const ck = 'wcount:' + torontoToday(), n = (parseInt(await env.ALERTS.get(ck)) || 0) + 1;
+  if (n > WARN_MAX) return false;
+  await env.ALERTS.put(ck, String(n), { expirationTtl: 2 * 86400 });
+  if (n === WARN_MAX) text += '\n\nThis is warning number ' + n + ' today. You will get no more until tomorrow.';
+  return tellOwner(env, subject + '\n\n' + text);
+}
+function ownerOn(env) { return !!(env.OWNER_TG_TOKEN && env.OWNER_TG_CHAT); }
+async function tellOwner(env, text) {
+  const r = await fetch('https://api.telegram.org/bot' + env.OWNER_TG_TOKEN + '/sendMessage', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chat_id: String(env.OWNER_TG_CHAT).trim(), text: text.slice(0, 4000), disable_web_page_preview: true }) }).catch(() => null);
+  if (!r || !r.ok) console.error('owner message not sent', r ? r.status : 'no answer');
+  return !!(r && r.ok);
+}
+
+// Every minute from the cron: sends one "connected" message when the owner sets a new bot or chat.
+async function ownerCron(env) {
+  if (!env.ALERTS || !ownerOn(env)) return;
+  try {
+    if (new Date().getMinutes() % 5 === 0) { // not every minute, to save KV reads
+      const id = await sha(env.OWNER_TG_TOKEN + ' ' + env.OWNER_TG_CHAT);
+      if ((await env.ALERTS.get('tgok')) !== id && (await tellOwner(env, '✅ This bot is now connected to Videsi Orders.\n\nYou will get:\n• a warning when someone opens Videsi Orders outside the restaurant Wi-Fi\n• a warning after 5 wrong PINs')))
+        await env.ALERTS.put('tgok', id);
+    }
+  } catch (e) { console.error('owner cron failed', String(e)); }
+}
+// The page behind the link in a warning. Opening it changes nothing; only a button does.
+async function loginCheck(req, env) {
+  const page = (h, st = 200) => new Response('<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Videsi login check</title><style>body{font:18px/1.5 system-ui;margin:0 auto;padding:24px;max-width:560px;color:#222}button{display:block;width:100%;margin:12px 0;padding:16px;font:600 18px system-ui;border:0;border-radius:12px;background:#7a1f2b;color:#fff}button.b{background:#eee;color:#222}pre{font:16px/1.6 system-ui;white-space:pre-wrap;background:#f6f1e4;padding:14px;border-radius:12px}</style><body>' + h,
+    { status: st, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY', 'X-Robots-Tag': 'noindex' } });
+  const tok = new URL(req.url).searchParams.get('t') || '', w = /^[a-f0-9]{24}$/.test(tok) && env.ALERTS ? await env.ALERTS.get('lw:' + tok, 'json') : null;
+  if (!w) return page('<h2>This link is too old</h2><p>Links work for 7 days. The next warning will have a new link.</p>', 404);
+  const btn = (v, t, c) => '<form method="post"><input type="hidden" name="do" value="' + v + '"><button class="' + (c || '') + '">' + t + '</button></form>';
+  if (req.method === 'POST') {
+    const act = new URLSearchParams(await req.text()).get('do'), t = await trustGet(env), now = Date.now();
+    if (!['net', 'dev', 'undo'].includes(act) || (act === 'dev' && !w.dev)) return page('<h2>Please go back and choose again</h2>', 400);
+    if (act !== 'dev') t.nets = t.nets.filter((x) => x.id !== w.net);
+    if (act !== 'net') t.devs = t.devs.filter((x) => x.id !== w.dev);
+    if (act === 'net') t.nets = [{ id: w.net, ts: now }, ...t.nets].slice(0, 6);
+    if (act === 'dev') t.devs = [{ id: w.dev, name: w.name, ts: now }, ...t.devs].slice(0, 60);
+    await env.ALERTS.put('trust', JSON.stringify(t)); quiet.clear();
+    if (act === 'undo') { await env.ALERTS.delete('warned:' + (await sha(w.key))); return page('<h2>Undone</h2><p>You will be warned about this device again.</p>'); }
+    return page('<h2>✅ Saved</h2><p>' + (act === 'net' ? 'This is now the restaurant Wi-Fi. Devices on it give no warning.' : 'You will get no more warnings about this device, on any internet.') + '</p>' + btn('undo', 'Undo, that was a mistake', 'b'));
+  }
+  const same = netOf(req.headers.get('CF-Connecting-IP') || 'x') === w.net;
+  return page('<h2>Do you know this device?</h2><pre>' + esc(about(w, w.ts)) + '</pre>' +
+    '<p>' + (same ? '👉 <b>You are on the same internet as this device right now.</b> If you are at the restaurant on its Wi-Fi, choose the first button.' : 'You are on a different internet from this device right now.') + '</p>' +
+    btn('net', 'This is the restaurant Wi-Fi') + (w.dev ? btn('dev', 'I know this device. Do not warn me about it') : '') +
+    '<p><b>You do not know it?</b> Do not press a button. Change the staff PIN now.</p>');
 }
