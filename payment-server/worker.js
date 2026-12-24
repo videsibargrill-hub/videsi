@@ -18,7 +18,7 @@ const HST = 1300000; // 13% in Clover's rate format (10% = 1000000)
 
 export default {
   // Cron trigger (every minute): re-alert phones when nobody tapped "Got it" for 5 minutes
-  async scheduled(event, env, ctx) { ctx.waitUntil(remindUnanswered(env)); ctx.waitUntil(ownerCron(env)); },
+  async scheduled(event, env, ctx) { ctx.waitUntil(remindUnanswered(env)); ctx.waitUntil(ownerCron(env)); ctx.waitUntil(morningCron(env)); },
   async fetch(req, env, ctx) {
     const site = env.SITE || 'https://videsibarandgrill.com';
     const cors = {
@@ -849,4 +849,60 @@ async function loginCheck(req, env) {
     '<p>' + (same ? '👉 <b>You are on the same internet as this device right now.</b> If you are at the restaurant on its Wi-Fi, choose the first button.' : 'You are on a different internet from this device right now.') + '</p>' +
     btn('net', 'This is the restaurant Wi-Fi') + (w.dev ? btn('dev', 'I know this device. Do not warn me about it') : '') +
     '<p><b>You do not know it?</b> Do not press a button. Change the staff PIN now.</p>');
+}
+
+// ---------- Morning update for the owner: yesterday's duties, orders, logins and feedback, and today's bookings ----------
+// Sent once a day by the cron, to the same Telegram chat as the login warnings. It only reads; the one thing it saves is the marker morning:<day>.
+// Turn it off: take morningCron out of scheduled(). Deleting OWNER_TG_TOKEN stops it and the login warnings.
+const MORNING_HOUR = 9; // Toronto time
+async function morningCron(env, now = Date.now()) {
+  if (!env.ALERTS || !ownerOn(env)) return;
+  const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Toronto', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(now)).split(':').map(Number);
+  if (h !== MORNING_HOUR || m > 9) return; // ten tries, in case Telegram is down for a moment
+  const k = 'morning:' + mDay(now);
+  if (await env.ALERTS.get(k)) return;
+  if (await tellOwner(env, await morningText(env, now))) await env.ALERTS.put(k, '1', { expirationTtl: 2 * 86400 });
+}
+function mDay(ts) { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date(ts)); }
+function mPrev(day) { return new Date(Date.parse(day + 'T12:00:00Z') - 86400000).toISOString().slice(0, 10); }
+async function mAll(env, prefix) { const l = await env.ALERTS.list({ prefix }); return (await Promise.all(l.keys.map((k) => env.ALERTS.get(k.name, 'json')))).filter(Boolean); }
+async function mSite(url) { try { return (await fetch(url, { signal: AbortSignal.timeout(10000) })).ok; } catch { return false; } }
+async function morningText(env, now) {
+  const today = mDay(now), y = mPrev(today), clean = (s) => String(s).replace(/<[^>]*>/g, ''), few = (l, n) => l.slice(0, n).map((x) => '• ' + x).join('\n') + (l.length > n ? '\n• and ' + (l.length - n) + ' more' : '');
+  const out = ['☀️ Good morning Kush. Videsi update for ' + new Date(y + 'T12:00:00Z').toLocaleDateString('en-CA', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' })];
+  // One part failing must never stop the rest of the update
+  const part = async (name, fn) => { try { out.push(await fn()); } catch { out.push('⚠️ ' + name + ': could not be read today.'); } };
+  await part('Duties', async () => {
+    const recs = await mAll(env, 'duty:' + y + ':');
+    return [['open', 'Opening shift'], ['close', 'Closing shift']].map(([s, t]) => {
+      const l = recs.filter((r) => r.shift === s);
+      if (!l.length) return '📋 ' + t + ': nobody signed in on the Duties tab.';
+      return l.map((r) => {
+        const miss = r.rows.filter((x) => !x[3]).map((x) => clean(x[1]));
+        return '📋 ' + t + ': ' + (r.fin ? 'submitted by ' + r.fin.by : 'NOT submitted') + '. ' + (r.rows.length - miss.length) + ' of ' + r.rows.length + ' done. Signed in: ' + (r.who.map((x) => x[0]).join(', ') || 'nobody') + '.' + (miss.length ? '\nNot ticked:\n' + few(miss, 10) : '');
+      }).join('\n');
+    }).join('\n\n');
+  });
+  await part('Orders and messages', async () => {
+    const day = (await feedGet(env)).filter((e) => e.kind !== 'test' && mDay(e.ts) === y), un = day.filter((e) => !e.ack);
+    return '🔔 Website orders and requests: ' + day.length + (day.length ? '. ' + (un.length ? un.length + ' never answered:\n' + few(un.map((e) => clean(e.title)), 6) : 'All answered.') : '');
+  });
+  await part('Bookings', async () => {
+    const b = (await bookingsGet(env)).filter((x) => x.date === today && ['new', 'confirmed'].includes(x.status)), nw = b.filter((x) => x.status === 'new').length;
+    return '📅 Bookings today: ' + b.length + (b.length ? ' (' + b.reduce((a, x) => a + (parseInt(x.guests, 10) || 0), 0) + ' guests)' + (nw ? ', ' + nw + ' not confirmed yet' : '') : '');
+  });
+  await part('Logins', async () => {
+    const lw = (await mAll(env, 'lw:')).filter((w) => mDay(w.ts) === y);
+    return '🔐 Opened outside the restaurant Wi-Fi: ' + (lw.length ? lw.length + '\n' + few(lw.map((w) => (w.name || 'no device name') + ', near ' + w.where), 6) : 'none');
+  });
+  await part('Staff feedback', async () => {
+    const n = (await tasteNotes(env)).filter((x) => mDay(x.ts) === y), w = (await fixList(env)).filter((f) => f.st === 'wait').length;
+    return '💬 Staff feedback: ' + (n.length ? n.length + '\n' + few(n.map((x) => [x.t || x.d, x.k, x.m, x.by].filter(Boolean).join(', ')), 6) : 'none') + (w ? '\n' + w + (w > 1 ? ' changes wait' : ' change waits') + ' for your approval.' : '');
+  });
+  await part('Website', async () => {
+    const s = env.SITE || 'https://videsibarandgrill.com', bad = [];
+    for (const [n, p] of [['Home', '/'], ['Online order', '/order.html'], ['Booking', '/book.html'], ['Catering', '/catering.html']]) if (!(await mSite(s + p))) bad.push(n);
+    return bad.length ? '🌐 Website: NOT opening: ' + bad.join(', ') : '🌐 Website: all main pages open.';
+  });
+  return out.join('\n\n').slice(0, 4000);
 }
