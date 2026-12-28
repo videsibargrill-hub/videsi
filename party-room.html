@@ -323,16 +323,31 @@ footer{text-align:center;padding:40px 20px;border-top:1px solid var(--line);colo
  <figure class="roomvid"><button class="snd" type="button" aria-pressed="false">🔇 Tap for sound</button><video src="/private-room.mp4" poster="/private-room-poster.jpg" autoplay muted loop playsinline preload="metadata" width="1280" height="720" aria-label="Inside the Videsi private party and meeting room, downtown Kitchener"></video></figure>
 </div></section>
 <style>
-.pplan{max-width:820px;margin:0 auto;background:var(--card);border:1px solid var(--gold);padding:32px}
-.pprice{display:flex;align-items:center;justify-content:center;gap:36px;text-align:center;padding-bottom:26px;border-bottom:1px solid var(--line)}.pprice span{display:block;color:var(--muted);font-size:15px}.pprice b{display:block;font-family:var(--display);font-size:64px;line-height:1.05;color:var(--gold2);font-weight:600}.pprice i{font-style:normal;font-size:32px;color:var(--gold)}
-.pplan dl{margin:0}.pplan dl div{display:grid;grid-template-columns:180px 1fr;gap:18px;padding:14px 0;border-bottom:1px solid var(--line)}.pplan dt{color:var(--gold2)}.pplan dd{margin:0;color:var(--ink)}.pplan dd b{font-weight:500;color:var(--gold2)}
-.pplan ul{margin:22px 0 0;padding-left:20px;color:var(--muted)}.pplan li{margin:6px 0}.pcta{text-align:center;margin:26px 0 0}
-@media (max-width:640px){.pplan{padding:24px 18px}.pprice{gap:16px}.pprice b{font-size:50px}.pprice span{font-size:14px}.pplan dl div{grid-template-columns:1fr;gap:2px}}
+#plan{background:radial-gradient(70% 60% at 50% 40%,rgba(207,169,85,.10),transparent 70%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56'%3E%3Cg fill='none' stroke='%23cfa955' stroke-opacity='.10'%3E%3Cpath d='M28 0L56 28L28 56L0 28Z'/%3E%3Ccircle cx='28' cy='28' r='2.5'/%3E%3C/g%3E%3C/svg%3E"),#0a2418}
+.pplan{position:relative;max-width:860px;margin:0 auto;padding:46px 46px 44px;background:linear-gradient(170deg,#15402b,#0d2c1e 60%,#0b2418);border:2px solid var(--gold);box-shadow:0 26px 70px rgba(0,0,0,.45)}
+.pplan::before{content:"";position:absolute;inset:7px;border:1px solid rgba(207,169,85,.55);pointer-events:none}
+.pplan>.cn{position:absolute;width:17px;height:17px;background:#0b2418;border:2px solid var(--gold);transform:rotate(45deg)}.cn.a{top:-10px;left:-10px}.cn.b{top:-10px;right:-10px}.cn.c{bottom:-10px;left:-10px}.cn.d{bottom:-10px;right:-10px}
+.pplan .logo{width:92px;height:96px;margin:0 auto 14px}
+.pone{text-align:center;color:var(--gold2);font-size:12px;letter-spacing:.3em;text-transform:uppercase;margin:0 0 16px}
+.pprice{display:flex;align-items:center;justify-content:center;gap:44px;text-align:center}.pprice span{display:block;color:var(--ink);font-size:16px}
+.pprice b{display:block;font-family:var(--display);font-size:84px;line-height:1.08;font-weight:600;font-variant-numeric:lining-nums;color:var(--gold2);background:linear-gradient(100deg,#c08f3c,#f3dea0 45%,#c99a45);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}.pprice i{font-style:normal;font-size:38px;color:var(--gold)}
+.pinc{list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 0;margin:22px 0 6px!important;padding:0!important;color:var(--ink)!important}.pinc li{margin:0!important}.pinc li+li::before{content:"◆";color:var(--gold);font-size:9px;margin:0 12px;vertical-align:2px}
+.phall{text-align:center;font-family:var(--display);font-style:italic;font-size:21px;color:var(--gold2);margin:0 0 26px}
+.psub{display:flex;align-items:center;justify-content:center;gap:16px;font-size:30px;color:var(--gold2);margin:26px 0 12px;text-align:center}.psub::before,.psub::after{content:"";height:1px;flex:1;max-width:110px;background:var(--gold);opacity:.5}
+.pplan dl{margin:0}.pplan dl div{display:grid;grid-template-columns:190px 1fr;gap:18px;padding:13px 0;border-bottom:1px solid var(--line)}.pplan dl div:last-child{border-bottom:0}.pplan dt{font-family:var(--display);font-size:21px;line-height:1.25;color:var(--gold2)}.pplan dd{margin:0;color:var(--ink)}.pplan dd b{font-weight:500;color:var(--gold2)}
+.pgood{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px 28px;color:var(--ink)}.pgood li{position:relative;padding-left:22px}.pgood li::before{content:"◆";position:absolute;left:0;top:.35em;color:var(--gold);font-size:9px}
+.pbar{margin-top:32px;padding:22px;text-align:center;background:linear-gradient(100deg,#c1923f,#ecd591 50%,#bd8d3a);color:#0b2418}.pbar p{margin:0 0 14px;font-size:12px;font-weight:500;letter-spacing:.3em;text-transform:uppercase}.pbar .btn{background:#0d2c1e;border-color:#0d2c1e;color:var(--gold2);margin:4px}.pbar .btn:hover{background:#17452f;color:#fff}
+@media (max-width:640px){.pplan{padding:34px 22px 26px}.pprice{gap:14px}.pprice b{font-size:60px}.pprice span{font-size:14px}.pprice i{font-size:28px}.pone{letter-spacing:.18em}.pinc li+li::before{margin:0 8px}.pplan dl div{grid-template-columns:1fr;gap:2px}.pgood{grid-template-columns:1fr}.pbar{padding:20px 12px}.pbar .btn{width:100%;margin:5px 0;justify-content:center}}
 </style>
 <section id="plan" class="gut alt"><div class="in">
- <div class="head"><div class="eyebrow">20–25 Guests</div><h2>Private Room Party Plan</h2><div class="orn">◆</div><p>One plan for every occasion: birthdays, anniversaries, weddings and corporate events. Jain &amp; Swaminarayan options available on request.</p></div>
- <div class="pplan">
+ <div class="head"><div class="eyebrow">20–25 Guests</div><h2>Private Room Party Plan</h2><div class="orn">◆</div><p>Birthdays, anniversaries, weddings and corporate events. Jain &amp; Swaminarayan options available on request.</p></div>
+ <div class="pplan"><i class="cn a"></i><i class="cn b"></i><i class="cn c"></i><i class="cn d"></i>
+  <i class="logo" role="img" aria-label="Videsi logo"></i>
+  <p class="pone">One plan for every occasion</p>
   <div class="pprice"><div><span>Food, starting from</span><b>$30</b><span>per person</span></div><i aria-hidden="true">+</i><div><span>Private hall</span><b>$150</b><span>flat, up to 5 hours</span></div></div>
+  <ul class="pinc"><li>2 Appetizers: 1 veg and 1 non-veg</li><li>2 Curries</li><li>Dal &amp; Rice</li><li>Mix Breads</li><li>Salad</li><li>1 Dessert</li></ul>
+  <p class="phall">With mood lighting, music system and karaoke</p>
+  <h3 class="psub">Pick Your Dishes</h3>
   <dl>
    <div><dt>Veg appetizer</dt><dd>Crispy Veg 65, Desi Manchurian (Dry), Paneer Chilli (Dry), Veg Spring Roll, Shahi Samosa Chaat</dd></div>
    <div><dt>Non-veg appetizer</dt><dd>Chicken Chilli Dry, Tandoori Chicken Wings</dd></div>
@@ -342,8 +357,8 @@ footer{text-align:center;padding:40px 20px;border-top:1px solid var(--line);colo
    <div><dt>Salad</dt><dd>Garden Veg Salad or Cucumber Salad</dd></div>
    <div><dt>Dessert</dt><dd>Gulab Jamun, Kulfi or Mango Cheesecake</dd></div>
   </dl>
-  <ul>
-   <li>Mood lighting, music system and karaoke included</li>
+  <h3 class="psub">Good to Know</h3>
+  <ul class="pgood">
    <li>Each extra hour after 5 hours is $50</li>
    <li>Minimum 20 guests, room holds up to 25</li>
    <li>Booking required, at least 7 days ahead</li>
@@ -351,7 +366,7 @@ footer{text-align:center;padding:40px 20px;border-top:1px solid var(--line);colo
    <li>Live food stations, decor and drinks are charged separately</li>
    <li>All prices are plus HST. Please tell us about any allergies when you book.</li>
   </ul>
-  <p class="pcta"><a class="btn solid" href="#inquire">Book This Plan</a></p>
+  <div class="pbar"><p>Book your event</p><a class="btn" href="#inquire">Book This Plan</a><a class="btn" href="tel:+15488898190">Call 548-889-8190</a></div>
  </div>
 </div></section>
 <section class="gut"><div class="in">
