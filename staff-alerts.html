@@ -320,6 +320,9 @@ function setOrder(e,st,mins){
   e.st=st;e.stBy=DEV;e.stTs=Date.now();if(st==='accepted')e.readyAt=Date.now()+(mins||20)*60000;if(!e.ack)e.ack={by:DEV,ts:Date.now()};
   renderAll();if(!events.some(function(x){return !x.ack}))hideRing();
   req('/staff/order',{id:e.id,st:st,mins:mins,by:DEV}).catch(function(err){alert('Not saved: '+err.message)});
+  // An order for another day also goes on the Bookings calendar: the order board only keeps 3 days
+  var at=st==='accepted'?pickAt(e):0;
+  if(at&&torDay(at)!==torDay(Date.now()))req('/staff/booking',{op:'add',kind:'catering',date:torDay(at),time:new Date(at).toLocaleTimeString('en-US',{timeZone:'America/Toronto',hour:'numeric',minute:'2-digit'}).replace(/\s/,' '),name:e.name||'Guest',phone:e.phone||'',email:'',guests:'',note:'PICKUP ORDER'+(e.ref?' #'+e.ref:'')+(e.kind==='paid'?' · PAID ONLINE':' · PAY AT PICKUP')+'\n'+(e.lines||[]).join('\n'),by:DEV}).then(function(){poll()}).catch(function(){alert('The order is accepted, but it is not on the Bookings calendar. Please add it there by hand.')});
   tellGuest(e,orderMsg(e,st),st,function(k){req('/staff/order',{id:e.id,st:st,mins:mins,by:DEV,notified:k}).catch(function(){})});
 }
 function setBooking(b,status,ackId){
@@ -351,7 +354,7 @@ function bookingMsg(b,st){
   if(st==='cancelled')return {sub:'Your Videsi reservation is cancelled',txt:'Hi '+first(b.name)+', your reservation for '+when+' has been cancelled. We hope to see you another time — call 548-889-8190 to rebook.'+SIGN};
 }
 function orderMsg(e,st){
-  var who=first(e.name),ref=e.ref?' #'+e.ref:'',tbl=e.kind==='table',pre=e.kind==='preorder',at=tstr(readyOf(e)).replace(/\.$/,'');
+  var who=first(e.name),ref=e.ref?' #'+e.ref:'',tbl=e.kind==='table',pre=e.kind==='preorder',at=when(readyOf(e)).replace(/\.$/,'');
   if(st==='accepted')return {sub:'Videsi received your order'+ref,txt:'Hi '+who+', Videsi has accepted your order'+ref+' ✅\n'+(tbl?'We will bring it to your table at about '+at+'.':pre?'Your meal will be ready at about '+at+'. See you at 146 King St W, Kitchener.':'It will be ready at about '+at+'.\n\nPickup: 146 King St W, Kitchener.')+' Questions? Call 548-889-8190.'+SIGN};
   if(st==='ready')return {sub:'Your Videsi order is ready'+ref,txt:'Hi '+who+', your order'+ref+' is ready 🔔 '+(tbl?'We are bringing it to your table.':pre?'Your table is waiting at 146 King St W, Kitchener.':'Come pick it up at 146 King St W, Kitchener.')+SIGN};
   if(st==='done')return {sub:'Thanks for ordering from Videsi'+ref,txt:'Hi '+who+', '+(tbl||pre?'thank you for dining with us at Videsi.':'thank you for picking up your order'+ref+' from Videsi.')+' We hope you enjoy every bite!\n\nHow was your food? Tell us in 30 seconds:\nhttps://videsibarandgrill.com/feedback.html\n\nYour feedback helps our small family kitchen get better every day.'+SIGN};
@@ -441,8 +444,20 @@ function pickAt(e){
   var s=e.readyText||((e.lines||[]).join(' ').match(/PICKUP (.+?) ·/)||[])[1]||'',t=s.match(/(\d{1,2}):(\d{2})\s*([ap])?/i);if(!t||e.kind==='table')return 0;
   var h=+t[1];if(t[3])h=h%12+(/p/i.test(t[3])?12:0);
   var n=new Date(e.ts).toLocaleTimeString('en-GB',{timeZone:'America/Toronto',hour:'2-digit',minute:'2-digit'}).split(':');
-  var at=e.ts-e.ts%60000+(h*60+ +t[2]-(+n[0]%24)*60-n[1])*60000;return at>e.ts?at:0;
+  var at=e.ts-e.ts%60000+(h*60+ +t[2]-(+n[0]%24)*60-n[1])*60000,day=pickDay(e,s);
+  if(day){at+=Math.round((Date.parse(day)-Date.parse(torDay(e.ts)))/864e5)*864e5;
+    var g=new Date(at).toLocaleTimeString('en-GB',{timeZone:'America/Toronto',hour:'2-digit',minute:'2-digit'}).split(':'),off=(h*60+ +t[2])-((+g[0]%24)*60+ +g[1]);at+=(off>720?off-1440:off<-720?off+1440:off)*60000} // clocks change
+  return at>e.ts?at:0;
 }
+// Party trays are ordered for a day: "Wed Dec 30, 5:30 PM" -> 2026-12-30 ('' when the text has no date)
+function torDay(ts){return new Date(ts).toLocaleDateString('en-CA',{timeZone:'America/Toronto'})}
+function pickDay(e,s){
+  var m=String(s).match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2}),/);if(!m)return '';
+  var on=torDay(e.ts),y=+on.slice(0,4),md='-'+('0'+('JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(m[1])/3+1)).slice(-2)+'-'+('0'+m[2]).slice(-2);
+  return y+md<on?(y+1)+md:y+md;
+}
+// The time, with the day in front when it is not today
+function when(ts){return (torDay(ts)===torDay(Date.now())?'':new Date(ts).toLocaleDateString('en-CA',{timeZone:'America/Toronto',weekday:'short',month:'short',day:'numeric'}).replace(/\./g,'')+', ')+tstr(ts)}
 function refundNote(e){return e.kind==='paid'&&e.st==='rejected'?'PAID order rejected: refund it in Clover and call the guest.':''}
 function readyOf(e){return Math.max(e.readyAt||0,pickAt(e))} // never tell a guest it is ready before the time they asked for
 function ago(ts){var m=Math.round((Date.now()-ts)/60000);return m<1?'just now':m<60?m+' min ago':Math.floor(m/60)+' h ago'}
@@ -772,12 +787,12 @@ function renderBoard(){
       if((e.lines||[]).length)k.appendChild(el('div','ln',e.lines.join('\n')));
       if(e.total)k.appendChild(el('div','tot',e.total));
       if(e.warn)k.appendChild(el('div','warn','⚠️ '+e.warn));if(refundNote(e))k.appendChild(el('div','warn','⚠️ '+refundNote(e)));
-      if(e.st==='accepted'&&e.readyAt){var due=readyOf(e),left=Math.round((due-Date.now())/60000);k.appendChild(el('div','cnt'+(left<0?' late':''),left>=0?'Ready in '+left+' min ('+tstr(due)+')':'LATE by '+(-left)+' min'))}
+      if(e.st==='accepted'&&e.readyAt){var due=readyOf(e),left=Math.round((due-Date.now())/60000);k.appendChild(el('div','cnt'+(left<0?' late':''),left>=0?(torDay(due)!==torDay(Date.now())?'Ready for '+when(due):'Ready in '+left+' min ('+tstr(due)+')'):'LATE by '+(-left)+' min'))}
       if(e.st)k.appendChild(el('div','done',orderStatus(e)+' · '+tstr(e.stTs)));
       var a=el('div','acts');
       if(!e.st){
         var m=el('div','mins'),want=pickAt(e),wait=Math.round((want-Date.now())/60000);
-        if(wait>45){var wb=el('button',null,'✓ Ready at '+tstr(want));wb.onclick=function(){setOrder(e,'accepted',wait)};m.appendChild(wb)}
+        if(wait>45){var wb=el('button',null,'✓ Ready at '+when(want));wb.onclick=function(){setOrder(e,'accepted',wait)};m.appendChild(wb)}
         else [10,15,20,30,45].forEach(function(n){var b=el('button',null,'✓ '+n+' min');b.onclick=function(){setOrder(e,'accepted',n)};m.appendChild(b)});
         k.appendChild(el('div','sub',wait>45?'Accept for the time the guest asked:':'Accept — ready in:'));k.appendChild(m);
         var r=el('button','rej','Reject');r.onclick=function(){if(confirm(e.kind==='paid'?'This order is already PAID online. Rejecting it does NOT refund the guest. After this, refund it in Clover and call the guest. Reject?':'Reject this order? Call the guest to let them know.'))setOrder(e,'rejected')};a.appendChild(r);
