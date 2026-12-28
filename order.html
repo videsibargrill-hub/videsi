@@ -57,6 +57,7 @@ h2{font-family:var(--display);font-weight:500;font-size:32px;margin:34px 0 14px;
 .traynote{margin:0 0 14px;color:var(--muted);font-size:15px}.traynote b{color:var(--ink);font-weight:500}.traynote a{color:var(--gold2)}
 .tray .opts{justify-content:flex-start}.tray .add{font-size:13px;padding:8px 11px}
 .dish{width:100%;margin-top:10px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;color:var(--ink);padding:10px;font:inherit;font-size:16px}.dish option{color:#111}.dish.need{border-color:#ff8a7a;box-shadow:0 0 0 2px rgba(255,138,122,.35)}
+.traypage .cat:not(#party-trays),.traypage .chips,.traypage .search,.traypage .steps,.traypage .offer{display:none}.fullm{display:none}.traypage .fullm{display:inline-flex;margin-top:16px}
 .pop .grid{grid-auto-flow:column;grid-auto-columns:minmax(230px,250px);grid-template-columns:none;overflow-x:auto;padding-bottom:6px}
 .hide{display:none!important}
 .fab{position:fixed;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom));z-index:30;box-shadow:0 8px 30px rgba(0,0,0,.45);padding:13px 22px;font-size:15px}
@@ -118,8 +119,9 @@ footer a{color:var(--gold2)}
 
 <main class="gut"><div class="in">
 <div class="hero">
- <h1>Order <em>Online</em></h1>
+ <h1 id="h1">Order <em>Online</em></h1>
  <p>Pickup from 146 King St W, Downtown Kitchener · Open daily 12 PM – 11:30 PM. Build your order here, then check out — pay online or when you pick up.</p>
+ <a class="btn fullm" href="/order.html">See the full menu</a>
  <div class="steps"><span><b>1</b>Tap “Add +” on dishes</span><span><b>2</b>Tap “View Cart” &amp; check out</span><span><b>3</b>Pick up hot</span></div>
  <div class="offer">🚗 Want delivery? Order now on <a href="https://www.ubereats.com/kitchenerwaterloo/food-delivery/videsi-bar-%26-grill/yr3VJeZkVPWOJQ3gdaRITg/" target="_blank" rel="noopener" style="color:var(--gold2)">Uber Eats</a>, delivered hot to your door.</div>
  <div class="search"><input id="q" type="search" placeholder="Search 166 dishes — biryani, paneer, naan…" aria-label="Search menu"></div>
@@ -221,6 +223,9 @@ footer a{color:var(--gold2)}
  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
  function badge(){var n=count();[].forEach.call(document.querySelectorAll('.cc'),function(e){e.textContent=n?n:''});
   [].forEach.call(document.querySelectorAll('a.add'),function(a){var c=cart[a.dataset.name];if(a.dataset.tray){var tq=0;for(var tk in cart)if(tk.split(' · ')[0]===a.dataset.name)tq+=cart[tk].q;c=tq?{q:tq}:null}a.classList.toggle('done',!!c);var o=a.dataset.opt;a.textContent=o?(o+(c?' ('+c.q+')':'')+' +'):c?('In cart ('+c.q+') +'):'Add +'})}
+ // /order.html?trays=1 is the party tray page for groups: trays only, same cart and checkout
+ if(!TABLE&&/[?&]trays=1/.test(location.search)){document.body.classList.add('traypage');$('h1').innerHTML='Party <em>Trays</em>';document.title='Party Trays for 10 to 30 Guests | Videsi Bar & Grill Kitchener';
+  $('h1').nextElementSibling.textContent='For birthdays, office lunches and family get-togethers. Choose your trays, pick a day and time, and collect them at 146 King St W, Downtown Kitchener.'}
  // Party trays: the cart key is the Clover / menu.json name, then ' · ' and the dish. The server gets the name; the dish goes first in the order notes.
  var TRAY_MIN=60, TRAY_TXT='1 hour\u2019s notice';
  function hasTray(){return Object.keys(cart).some(function(k){return /^Party Tray /.test(k)})}
