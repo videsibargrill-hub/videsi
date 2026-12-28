@@ -348,6 +348,7 @@ footer a{color:var(--gold2)}
  var qs=new URLSearchParams(location.search);
  if(qs.get('paid')){cart={};save();step=5;render();go(5);$('donettl').textContent='Payment received — thank you!';$('cdone').textContent='Your order is paid and has been sent to our kitchen. See you at 146 King St W!';$('cmsg').textContent='';$('cresend').hidden=true;$('cart').classList.add('open');document.body.style.overflow='hidden'}
  if(qs.get('payfail')){step=4;open();$('cerr4').textContent='Payment did not go through. Please try again or pay in person.'}
+ if(qs.get('cart')&&count())open(); // "View cart" on the home page menu
  badge();
  var q=document.getElementById('q'),cards=[].slice.call(document.querySelectorAll('.cat:not(.pop) .it')),secs=[].slice.call(document.querySelectorAll('.cat'));
  q.addEventListener('input',function(){
