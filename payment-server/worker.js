@@ -378,12 +378,34 @@ async function notify(env, ctx, ev) {
   const all = Promise.all(jobs);
   if (ctx && ctx.waitUntil) ctx.waitUntil(all); else await all;
 }
+// Every event is also kept per day (Toronto time) in KV key hist:YYYY-MM-DD for about 2 years, so the tablet can open any past day. The live feed itself still keeps only 3 days.
+function torDay(ts) { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date(ts)); }
+async function feedSave(env, feed) {
+  await env.ALERTS.put('feed', JSON.stringify(feed));
+  const days = {};
+  feed.forEach((e) => { (days[torDay(e.ts)] = days[torDay(e.ts)] || []).push(e); });
+  for (const d of Object.keys(days)) {
+    const old = (await env.ALERTS.get('hist:' + d, 'json')) || [];
+    const fresh = new Set(days[d].map((e) => e.id));
+    const all = days[d].concat(old.filter((e) => !fresh.has(e.id))).sort((a, b) => b.ts - a.ts);
+    await env.ALERTS.put('hist:' + d, JSON.stringify(all.slice(0, 1500)), { expirationTtl: 800 * 86400 });
+  }
+}
+async function historyApi(req, env, reply) {
+  const day = new URL(req.url).searchParams.get('day') || '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return reply({ error: 'Bad day' }, 400);
+  const old = (await env.ALERTS.get('hist:' + day, 'json')) || [];
+  const live = (await feedGet(env)).filter((e) => torDay(e.ts) === day);
+  const fresh = new Set(live.map((e) => e.id));
+  const events = live.concat(old.filter((e) => !fresh.has(e.id))).sort((a, b) => b.ts - a.ts);
+  return reply({ ok: true, day, events });
+}
 async function feedGet(env) { return (await env.ALERTS.get('feed', 'json')) || []; }
 async function feedPush(env, ev) {
   const cut = Date.now() - 3 * 86400000;
   const feed = (await feedGet(env)).filter((e) => e.ts > cut);
   feed.unshift(ev);
-  await env.ALERTS.put('feed', JSON.stringify(feed.slice(0, 400)));
+  await feedSave(env, feed.slice(0, 400));
 }
 async function staffApi(req, env, reply, ctx) {
   if (!env.ALERTS) return reply({ error: 'Alert storage (ALERTS) is not connected on the server yet.' }, 503);
@@ -399,11 +421,13 @@ async function staffApi(req, env, reply, ctx) {
   const path = new URL(req.url).pathname;
   if (path !== '/staff/vapid') ctx.waitUntil(watchLogin(req, env)); // vapid gives out nothing private, and the guest message script calls it from Google's servers
   if (path === '/staff/vapid') return reply({ key: (await vapidKeys(env)).pub });
-  if (path === '/staff/feed') return reply({ ok: true, now: Date.now(), events: await feedGet(env), bookings: await bookingsGet(env) });
+  if (path === '/staff/feed') return reply({ ok: true, now: Date.now(), events: await feedGet(env), bookings: (await bookingsGet(env)).filter((b) => b.date >= new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10)) });
   if (path === '/staff/sop') return sopApi(req, env, reply);
   if (path === '/staff/sop/feedback') return tasteApi(req, env, reply);
   if (path === '/staff/sop/ai') return fixAsk(req, env, reply);
   if (path === '/staff/sop/decide') return fixDecide(req, env, reply, ip);
+  if (path === '/staff/tables') return tablesApi(req, env, reply);
+  if (path === '/staff/history') return historyApi(req, env, reply);
   if (path === '/staff/duties') return dutyApi(req, env, reply);
   if (path === '/staff/duties/records') return dutyRecords(req, env, reply, ip);
   if (req.method !== 'POST') return reply({ error: 'POST only' }, 405);
@@ -413,7 +437,7 @@ async function staffApi(req, env, reply, ctx) {
     const ids = Array.isArray(b.ids) ? b.ids : [b.id];
     let n = 0;
     feed.forEach((e) => { if (ids.includes(e.id) && !e.ack) { e.ack = { by: String(b.by || 'Staff').slice(0, 30), ts: Date.now() }; n++; } });
-    await env.ALERTS.put('feed', JSON.stringify(feed));
+    await feedSave(env, feed);
     return reply({ ok: true, acked: n });
   }
   const by = String(b.by || 'Staff').slice(0, 30);
@@ -440,7 +464,7 @@ async function staffApi(req, env, reply, ctx) {
     if (b.notified) e.notified = (e.notified || []).concat([String(b.notified).slice(0, 40)]);
     if (b.st === 'accepted') e.readyAt = Date.now() + Math.max(5, Math.min(120, parseInt(b.mins, 10) || 20)) * 60000;
     if (!e.ack) e.ack = { by, ts: Date.now() };
-    await env.ALERTS.put('feed', JSON.stringify(feed));
+    await feedSave(env, feed);
     return reply({ ok: true, event: e });
   }
   if (path === '/staff/booking') {
@@ -467,7 +491,7 @@ async function staffApi(req, env, reply, ctx) {
     if (b.ackId) {
       const feed = await feedGet(env);
       feed.forEach((e) => { if (e.id === b.ackId && !e.ack) e.ack = { by, ts: Date.now() }; });
-      await env.ALERTS.put('feed', JSON.stringify(feed));
+      await feedSave(env, feed);
     }
     return reply({ ok: true, booking: out });
   }
@@ -513,11 +537,11 @@ async function guestApi(req, env, ctx, reply) {
 // Bookings calendar (reservations, private room, catering, corporate) — kept 90 days after the date
 async function bookingsGet(env) { return (await env.ALERTS.get('bookings', 'json')) || []; }
 async function bookingsSave(env, fn) {
-  const cut = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10);
+  const cut = new Date(Date.now() - 800 * 86400000).toISOString().slice(0, 10);
   let list = (await bookingsGet(env)).filter((b) => b.date >= cut);
   list = fn(list) || list;
   list.sort((a, b) => (a.date + a.time < b.date + b.time ? -1 : 1));
-  await env.ALERTS.put('bookings', JSON.stringify(list.slice(-2000)));
+  await env.ALERTS.put('bookings', JSON.stringify(list.slice(-6000)));
   return list;
 }
 
@@ -563,7 +587,7 @@ async function remindUnanswered(env) {
   const due = feed.filter((e) => !e.ack && e.kind !== 'test' && now - e.ts >= 5 * 60000 && (e.rem || 0) < 3 && now - (e.remTs || e.ts) >= 5 * 60000 && now - e.ts < 6 * 3600000);
   if (!due.length) return;
   due.forEach((e) => { e.rem = (e.rem || 0) + 1; e.remTs = now; });
-  await env.ALERTS.put('feed', JSON.stringify(feed));
+  await feedSave(env, feed);
   await pushAll(env);
   const list = due.map((e) => '• ' + esc(e.title) + (e.name ? ' — ' + esc(e.name) : '') + ' (' + Math.round((now - e.ts) / 60000) + ' min ago)').join('\n');
   await alert(env, null, '⏰ <b>NOBODY ANSWERED</b>\n' + list + '\nOpen Videsi Orders and tap “Got it”.');
@@ -578,6 +602,47 @@ async function sopApi(req, env, reply) {
   await env.ALERTS.put('sop', next);
   return reply({ ok: true, count: l.length });
 }
+// Floor view for the tablet: every table with an open or just-paid Clover bill, with timers. Read-only on Clover; the two buttons only write small notes to KV (tables_state).
+const TABLE_TITLE = /^(VIP \d{1,2}|DUO \d{1,2}|[FMB]\d{1,2}) - /;
+async function tablesApi(req, env, reply) {
+  const api = (env.CLOVER_API || 'https://api.clover.com') + '/v3/merchants/' + env.MERCHANT_ID;
+  const auth = { Authorization: 'Bearer ' + env.CLOVER_REST_TOKEN };
+  const st = (await env.ALERTS.get('tables_state', 'json')) || {};
+  if (req.method === 'POST') {
+    const b = await req.json().catch(() => ({}));
+    const id = String(b.id || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 20);
+    if (!id || !['offered', 'cleared'].includes(b.act)) return reply({ error: 'Bad request' }, 400);
+    const now = Date.now();
+    st[id] = { ...(st[id] || {}), [b.act === 'offered' ? 'offered' : 'cleared']: now, by: String(b.by || 'Staff').slice(0, 30) };
+    Object.keys(st).forEach((k) => { if (now - Math.max(st[k].offered || 0, st[k].cleared || 0) > 24 * 3600 * 1000) delete st[k]; });
+    await env.ALERTS.put('tables_state', JSON.stringify(st));
+    return reply({ ok: true });
+  }
+  const now = Date.now();
+  const r = await fetch(api + '/orders?filter=' + encodeURIComponent('createdTime>' + (now - 12 * 3600 * 1000)) + '&limit=200&orderBy=' + encodeURIComponent('createdTime DESC') + '&expand=lineItems,payments', { headers: auth });
+  if (!r.ok) return reply({ error: 'Clover error ' + r.status }, 502);
+  const j = await r.json().catch(() => ({}));
+  const tables = [];
+  (j.elements || []).forEach((o) => {
+    if (!TABLE_TITLE.test(o.title || '') || /TEST/i.test(o.note || '') || o.state === 'deleted') return;
+    const s = st[o.id] || {};
+    if (s.cleared) return;
+    const lines = ((o.lineItems && o.lineItems.elements) || []).filter((l) => !l.deleted && Number(l.price) > 0);
+    const pays = ((o.payments && o.payments.elements) || []).filter((p) => p.result === 'SUCCESS');
+    const paid = o.paymentState === 'PAID' || pays.length > 0;
+    const paidAt = paid ? Math.max(0, ...pays.map((p) => p.createdTime || 0)) || o.modifiedTime || now : 0;
+    if (paid && now - paidAt > 3 * 3600 * 1000) return;
+    if (!paid && !lines.length) return;
+    const lastAt = Math.max(o.createdTime || 0, ...lines.map((l) => l.createdTime || 0));
+    const quiet = now - Math.max(lastAt, s.offered || 0);
+    const status = paid ? 'clear' : quiet >= 30 * 60000 ? 'round' : 'eating';
+    tables.push({ id: o.id, table: o.title.split(' - ')[0], area: o.title.split(' - ')[1] || '', status, items: lines.length, total: Math.round(Number(o.total || 0)) / 100, first: o.createdTime, last: lastAt, paidAt, offered: s.offered || 0 });
+  });
+  const rank = { clear: 0, round: 1, eating: 2 };
+  tables.sort((a, b) => rank[a.status] - rank[b.status] || a.first - b.first);
+  return reply({ ok: true, now, tables });
+}
+
 // Staff feedback on the drinks and the floor service (d = 'service'). One small KV entry per note, so two tablets can never overwrite each other. A note alone never changes anything.
 async function tasteNotes(env) { const l = await env.ALERTS.list({ prefix: 'taste:' }); return l.keys.map((k) => k.metadata && { ...k.metadata, id: k.name.slice(6) }).filter(Boolean).sort((a, b) => b.ts - a.ts); }
 async function tasteApi(req, env, reply) {

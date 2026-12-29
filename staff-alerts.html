@@ -74,6 +74,13 @@ main{padding:8px 14px 40px;display:grid;grid-template-columns:repeat(auto-fill,m
 .tab{flex:1;padding:14px 10px;border-radius:14px 14px 0 0;background:#0e2719;border:1px solid var(--line);border-bottom:0;color:var(--muted);font-weight:800;font-size:17px}
 .tab.on{background:var(--card);color:var(--gold)}
 .tab b{margin-left:6px;background:var(--red);color:#fff;border-radius:999px;padding:0 8px;font-size:14px}
+.tbh{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;color:var(--muted);font-size:14px}
+.tbc{border-width:2px}.tbc.eating{border-color:var(--green)}.tbc.round{border-color:#f0b429;background:#2b2a12}.tbc.clear{border-color:var(--red);background:#341516}
+.tbc .tn{font-size:26px;font-weight:900;color:var(--gold)}.tbc .ts{font-weight:800;font-size:15px}.tbc.eating .ts{color:var(--green)}.tbc.round .ts{color:#f0b429}.tbc.clear .ts{color:#ff8b8f}
+.tbc .tm{color:var(--muted);font-size:14px}.tbc button{padding:14px;border-radius:12px;font-weight:800;font-size:16px;background:var(--gold);color:#13251a;border:0}
+.dbar{display:flex;gap:8px;align-items:center;padding:10px 14px 0}.dbar input{background:#0e2719;border:1px solid var(--line);border-radius:999px;color:var(--txt);padding:8px 12px;font-size:15px}
+.missb{margin:10px 14px 0;padding:12px 14px;border-radius:12px;background:#341516;border:2px solid var(--red);color:#ffb3b6;font-weight:800;cursor:pointer}
+.card.missed{border-color:var(--red)}.mtag{background:var(--red);color:#fff;border-radius:8px;padding:3px 8px;font-weight:900;font-size:13px;align-self:flex-start}
 .pane{border-top:1px solid var(--line)}
 /* orders board */
 .board{display:grid;grid-template-columns:repeat(4,minmax(240px,1fr));gap:12px;padding:12px 14px 40px;overflow-x:auto}
@@ -196,12 +203,14 @@ main{padding:8px 14px 40px;display:grid;grid-template-columns:repeat(auto-fill,m
   <button class="tab" data-p="pOrd">🛍 Orders</button>
   <button class="tab" data-p="pCal">📅 Bookings</button>
   <button class="tab" data-p="pKit">🛒 Kitchen</button>
+  <button class="tab" data-p="pTbl">🍽 Tables</button>
   <button class="tab" data-p="pCode">🎟 10% Codes</button>
   <button class="tab" data-p="pRec">📋 Videsi SOP</button>
   <button class="tab" data-p="pDut">✅ Duties</button>
  </div>
- <div class="pane" id="pLive"><div class="chips" id="chips"></div><main id="list"></main></div>
+ <div class="pane" id="pLive"><div class="dbar"><button class="chip" id="dprev">‹</button><button class="chip" id="dtoday">Today</button><input type="date" id="dpick"><button class="chip" id="dnext">›</button></div><div class="missb hide" id="missb"></div><div class="chips" id="chips"></div><main id="list"></main></div>
  <div class="pane hide" id="pKit"><main id="kitlist"></main></div>
+ <div class="pane hide" id="pTbl"><div class="tbh"><span id="tbinfo">Tables with an open or just-paid bill</span><button class="chip" id="tbref">↻ Refresh</button></div><main id="tbl"></main></div>
  <div class="pane hide" id="pOrd"><div class="board" id="board"></div></div>
  <div class="pane hide" id="pCal"><div class="cal">
   <div><div class="mhead"><button id="mprev">‹</button><h2 id="mtitle"></h2><button id="mtoday">Today</button><button id="mnext">›</button></div>
@@ -284,7 +293,38 @@ $('startb').onclick=function(){
   beep(0.05);$('start').classList.add('hide');keepAwake();started=true;poll();setInterval(poll,5000);savePin();pushInit().then(function(){if(/OFF/.test($('pushb').textContent))pushOn()});
   try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(function(){})}catch(e){}
 };
-[].forEach.call(document.querySelectorAll('.tab'),function(t){t.onclick=function(){pane=t.dataset.p;[].forEach.call(document.querySelectorAll('.tab'),function(x){x.classList.toggle('on',x===t)});['pLive','pOrd','pCal','pCode','pKit','pRec','pDut'].forEach(function(id){$(id).classList.toggle('hide',id!==pane)});if(pane==='pRec')openRecipes();if(pane==='pDut')openDuties();renderAll()}});
+// ---------- Tables: who is eating, who needs another round, which table to clear ----------
+var TBL=[],tblAt=0,tblBusy=false,tblTimer=null;
+function tblMin(ms){var m=Math.max(0,Math.floor(ms/60000));return m<60?m+' min':Math.floor(m/60)+' h '+(m%60)+' min'}
+function tblLoad(){
+  if(tblBusy)return;tblBusy=true;
+  req('/staff/tables').then(function(j){TBL=j.tables||[];tblAt=j.now||Date.now();tblDraw()}).catch(function(e){$('tbinfo').textContent='Could not load tables: '+e.message}).then(function(){tblBusy=false});
+}
+function tblDraw(){
+  var box=$('tbl');box.textContent='';
+  var nc=TBL.filter(function(t){return t.status==='clear'}).length,nr=TBL.filter(function(t){return t.status==='round'}).length;
+  $('tbinfo').textContent=TBL.length?(nc?nc+' to clear · ':'')+(nr?nr+' can be offered another round · ':'')+TBL.length+' tables':'No open tables right now';
+  TBL.forEach(function(t){
+    var c=el('div','card tbc '+t.status);
+    var top=el('div');top.style.cssText='display:flex;justify-content:space-between;align-items:baseline';
+    top.appendChild(el('span','tn',t.table));
+    top.appendChild(el('span','ts',t.status==='clear'?'PAID · CLEAR TABLE':t.status==='round'?'OFFER ANOTHER ROUND':'EATING'));
+    c.appendChild(top);
+    c.appendChild(el('div','tm',t.area+' · '+t.items+' item'+(t.items===1?'':'s')+' · $'+t.total.toFixed(2)));
+    if(t.status==='clear')c.appendChild(el('div','tm','Paid '+tblMin(tblAt-t.paidAt)+' ago'));
+    else{c.appendChild(el('div','tm','Seated '+tblMin(tblAt-t.first)+' ago'));c.appendChild(el('div','tm','Last order / offer '+tblMin(tblAt-Math.max(t.last,t.offered))+' ago'))}
+    var b=el('button',null,t.status==='clear'?'✅ Cleared':t.status==='round'?'🙋 I offered a round':'🧹 Guests left, clear');
+    b.onclick=function(){
+      if(t.status!=='round'&&!window.confirm((t.status==='clear'?'Table ':'Guests left and table ')+t.table+(t.status==='clear'?' is cleared?':' cleared and bill not paid?')))return;
+      b.disabled=true;
+      req('/staff/tables',{id:t.id,act:t.status==='round'?'offered':'cleared',by:DEV}).then(function(){tblLoad()}).catch(function(e){b.disabled=false;toast('Not saved: '+e.message)});
+    };
+    c.appendChild(b);box.appendChild(c);
+  });
+}
+$('tbref').onclick=tblLoad;
+setInterval(function(){if(pane==='pTbl'&&!document.hidden)tblLoad()},30000);
+[].forEach.call(document.querySelectorAll('.tab'),function(t){t.onclick=function(){pane=t.dataset.p;[].forEach.call(document.querySelectorAll('.tab'),function(x){x.classList.toggle('on',x===t)});['pLive','pOrd','pCal','pCode','pKit','pTbl','pRec','pDut'].forEach(function(id){$(id).classList.toggle('hide',id!==pane)});if(pane==='pTbl')tblLoad();if(pane==='pRec')openRecipes();if(pane==='pDut')openDuties();renderAll()}});
 // ---------- sound ----------
 function tone(f,t0,d,vol){var o=ctx.createOscillator(),g=ctx.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol,t0+0.02);g.gain.setValueAtTime(vol,t0+d-0.05);g.gain.linearRampToValueAtTime(0,t0+d);o.connect(g);g.connect(ctx.destination);o.start(t0);o.stop(t0+d+0.02)}
 function beep(vol){if(!ctx)return;try{ctx.resume();var t=ctx.currentTime+0.02;vol=vol==null?0.5:vol;[880,1175,880,1175].forEach(function(f,i){tone(f,t+i*0.28,0.24,vol)});tone(1568,t+1.25,0.45,vol)}catch(e){}}
@@ -728,22 +768,38 @@ function renderKitchen(){
   list.forEach(function(e){var dn=dayOf(e.ts);if(dn!==lastDay){lastDay=dn;L.appendChild(el('div','day',dn))}L.appendChild(card(e,true))});
 }
 // ---------- LIVE ----------
+var viewDay=null,HIST=[];
+function tday(ts){return new Date(ts).toLocaleDateString('en-CA',{timeZone:'America/Toronto'})}
+function todayStr(){return tday(Date.now())}
+function isMissed(e){return ORD.indexOf(e.kind)>=0&&!e.st&&tday(e.ts)<todayStr()}
+function todayEvents(){var t=todayStr();return events.filter(function(e){return tday(e.ts)===t})}
+function openDay(d){
+  if(!d||d>=todayStr()){viewDay=null;HIST=[];$('dpick').value=todayStr();renderLive();return}
+  req('/staff/history?day='+d).then(function(j){viewDay=d;HIST=j.events||[];$('dpick').value=d;renderLive()}).catch(function(e){toast('Could not open '+d+': '+e.message)});
+}
+function shiftDay(n){var b=new Date((viewDay||todayStr())+'T12:00:00');b.setDate(b.getDate()+n);openDay(b.toLocaleDateString('en-CA'))}
 function renderLive(){
+  var past=!!viewDay,base=past?HIST:todayEvents();
+  $('dpick').value=viewDay||todayStr();$('dpick').max=todayStr();
+  var mb=$('missb'),miss=events.filter(isMissed);
+  if(miss.length&&!past){var md=tday(miss[0].ts);mb.textContent='⚠️ '+miss.length+' missed order'+(miss.length===1?'':'s')+' (never accepted) — tap to review '+dayOf(miss[0].ts).toLowerCase();mb.onclick=function(){openDay(md)};mb.classList.remove('hide')}else mb.classList.add('hide');
   var c=$('chips');c.innerHTML='';
   Object.keys(GROUPS).forEach(function(g){var b=el('button','chip'+(filter===g?' on':''),GROUPS[g].t);
-    var n=events.filter(function(e){return !e.ack&&inGroup(e,g)}).length;if(n)b.appendChild(el('b',null,n));
+    var n=past?0:base.filter(function(e){return !e.ack&&inGroup(e,g)}).length;if(n)b.appendChild(el('b',null,n));
     b.onclick=function(){filter=g;renderLive()};c.appendChild(b)});
   var L=$('list');L.innerHTML='';
-  var list=events.filter(function(e){return inGroup(e,filter)});
-  if(!list.length){L.appendChild(el('div','empty','No alerts yet. New reservations and website orders will ring here.'));return}
+  var list=base.filter(function(e){return inGroup(e,filter)});
+  if(!list.length){L.appendChild(el('div','empty',past?'Nothing was recorded on this day.':'Nothing yet today. New reservations and website orders will ring here.'));return}
   var lastDay='';
   list.forEach(function(e){
     var dn=dayOf(e.ts);if(dn!==lastDay){lastDay=dn;L.appendChild(el('div','day',dn))}
-    L.appendChild(card(e,true));
+    L.appendChild(card(e,!past));
   });
 }
+$('dprev').onclick=function(){shiftDay(-1)};$('dnext').onclick=function(){shiftDay(1)};$('dtoday').onclick=function(){openDay(null)};$('dpick').onchange=function(){openDay(this.value)};
 function card(e,live){
-  var k=el('div','card'+(e.ack?'':' new'));
+  var k=el('div','card'+(isMissed(e)?' missed':e.ack?'':' new'));
+  if(isMissed(e))k.appendChild(el('div','mtag','❌ MISSED — never accepted'));
   var ch=el('div','ch');ch.appendChild(el('div','ct',e.title));var tm=el('div','tm');tm.appendChild(document.createTextNode(tstr(e.ts)));tm.appendChild(document.createElement('br'));tm.appendChild(document.createTextNode(ago(e.ts)));ch.appendChild(tm);k.appendChild(ch);
   if(e.name||e.ref)k.appendChild(el('div','who',(e.ref?'#'+e.ref+' · ':'')+(e.name||'')));
   if((e.lines||[]).length)k.appendChild(el('div','ln',e.lines.join('\n')));
@@ -774,7 +830,7 @@ function orderStatus(e){return {accepted:'✓ Accepted',ready:'🔔 Ready',done:
 function renderBoard(){
   var B=$('board');B.innerHTML='';
   var today=new Date();today.setHours(0,0,0,0);
-  var ords=events.filter(function(e){return ORD.indexOf(e.kind)>=0});
+  var ords=todayEvents().filter(function(e){return ORD.indexOf(e.kind)>=0});
   var cols=[['New — accept now',function(e){return !e.st}],['Accepted — cooking',function(e){return e.st==='accepted'}],['Ready for pickup',function(e){return e.st==='ready'}],['Done today',function(e){return (e.st==='done'||e.st==='rejected')&&e.stTs>=today.getTime()}]];
   cols.forEach(function(c,ci){
     var col=el('div','col');var list=ords.filter(c[1]);col.appendChild(el('h3',null,c[0]+' ('+list.length+')'));
