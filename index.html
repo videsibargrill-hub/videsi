@@ -701,7 +701,27 @@ d.addEventListener('change',upd);tm.addEventListener('change',upd);g.addEventLis
 (function(){
  var KEY='videsiCart';
  // Dishes that ask for a choice: [button text, name in order.html, price]
+ var BREAD=['Butter','No Butter','Crispy, Butter','Crispy, No Butter'];
  var MORE={
+  'Tandoori Roti':flav('Tandoori Roti',3.49,BREAD),
+  'Rumali Roti':flav('Rumali Roti',7.99,BREAD),
+  'Naan':flav('Naan',5.49,BREAD),
+  'Garlic Naan':flav('Garlic Naan',6.49,BREAD),
+  'Lachha Paratha':flav('Lachha Paratha',5.49,BREAD),
+  'Masala Naan':flav('Masala Naan',7.49,BREAD),
+  'Bomb Naan':flav('Bomb Naan',8.99,BREAD),
+  'Cheese Naan':flav('Cheese Naan',9.99,BREAD),
+  'Cheese Garlic Naan':flav('Cheese Garlic Naan',11.99,BREAD),
+  'Mixed Bread Basket':flav('Mixed Bread Basket',13.99,['Butter','No Butter']),
+  "Tandoori Shrimp (6 pcs)":plain("Tandoori Shrimp (6 pcs)",18.99),
+  "Chef's Special Chicken Tikka (4 pcs)":plain("Chef's Special Chicken Tikka (4 pcs)",16.99),
+  "Chicken Kabab (4 pcs)":plain("Chicken Kabab (4 pcs)",16.99),
+  "Malai Chicken Tikka (Dry)":plain("Malai Chicken Tikka (Dry)",17.99),
+  "Tandoori Chicken Tikka (8 pcs)":plain("Tandoori Chicken Tikka (8 pcs)",17.99),
+  "Chicken Bihari Kabab (4 pcs)":plain("Chicken Bihari Kabab (4 pcs)",16.99),
+  "Chicken Chilli Dry (8 pcs)":plain("Chicken Chilli Dry (8 pcs)",16.99),
+  "Chicken Sesame (8 pcs)":plain("Chicken Sesame (8 pcs)",16.99),
+  'Spiced Masala Onion':[['Add','Spiced Masala Onion',4.49],['Lemon, 2 pcs $2','Onion Add-on (Lemon, 2 pcs)',2],['Fried chillies, 4-5 pcs $2','Onion Add-on (Fried Chillies, 4-5 pcs)',2],['Normal chillies, 4-5 pcs $2','Onion Add-on (Normal Chillies, 4-5 pcs)',2]],
   'Videsi Masala Buttermilk Jug':[['Takeout glass $6.49','Masala Chaas Glass',6.49]], // the jug is dine-in only
   'Virgin Mojito':flav('Virgin Mojito',8,['Classic','Mango']),
   'Virgin Margarita':flav('Virgin Margarita',8,['Classic','Mango','Chili']),
@@ -715,6 +735,7 @@ d.addEventListener('change',upd);tm.addEventListener('change',upd);g.addEventLis
   'Dal Palak':tadka('Dal Palak',13.99,15.99),
   'Dal Makhani':tadka('Dal Makhani',16.99,18.99)
  };
+ function plain(n,p){return [['Regular',n,p]].concat(flav(n,p,['No Butter','No Ghee','No Butter or Ghee']))}
  function flav(n,p,a){return a.map(function(o){return [o,n+' ('+o+')',p]})}
  function tadka(n,a,b){return [['Without tadka $'+a,n+' (Without Tadka)',a],['With tadka $'+b,n+' (With Tadka)',b]]}
  function read(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return mem}}
